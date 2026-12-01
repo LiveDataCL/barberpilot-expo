@@ -20,10 +20,13 @@ export const COLORS = {
 };
 
 // ─── API ──────────────────────────────────────────────────────
-// Production by default. EXPO_PUBLIC_API_URL is set only for a staging test session (dev server); release builds never set it.
+// Production by default. The EAS profile sets EXPO_PUBLIC_API_URL only for 'staging' (see eas.json); the other profiles keep production.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://barberpilot-api-production.up.railway.app';
 
-export const IS_STAGING = false;
+// Environment of this build, set by the EAS profile (development | staging | production). Unset = 'sin-definir'.
+// The banner (src/components/BannerAmbiente.js) reads both values: a non-production build shows where it points.
+export const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV || 'sin-definir';
+export const IS_STAGING = APP_ENV === 'staging';
 
 // ─── BARBEROS ─────────────────────────────────────────────────
 export const BARBEROS_FALLBACK = [

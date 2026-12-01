@@ -17,7 +17,8 @@ import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { borrarCache } from './src/services/evaluacionCache';
 import Constants from 'expo-constants';
-import { API_URL, IS_STAGING, COLORS } from './src/constants';
+import { API_URL, COLORS } from './src/constants';
+import BannerAmbiente from './src/components/BannerAmbiente';
 import { loadCachedBarberos } from './src/hooks/useBarberos';
 import LoginScreen       from './src/screens/LoginScreen';
 import { onSesionExpirada } from './src/services/api';
@@ -139,7 +140,17 @@ async function registrarPushToken(bid) {
   }
 }
 
+// The environment banner is drawn over every screen, including the login and the PIN setup.
 export default function App() {
+  return (
+    <View style={{ flex: 1 }}>
+      <AppRaiz />
+      <BannerAmbiente />
+    </View>
+  );
+}
+
+function AppRaiz() {
   const [usuario,      setUsuario]      = useState(null);
   const [pinAdminInicial, setPinAdminInicial] = useState(false);
   const [setupPin,     setSetupPin]     = useState(null); // { perfil, loginPin } when pin_set=false
@@ -463,11 +474,6 @@ export default function App() {
               <Text style={s.logoutTxt}>⇄</Text>
             </TouchableOpacity>
           </View>
-          {IS_STAGING && (
-            <View style={s.stagingBanner}>
-              <Text style={s.stagingBannerTxt}>STAGING — datos sinteticos</Text>
-            </View>
-          )}
           {catalogo.error && (
             <View style={s.staleBanner}>
               <Text style={s.staleBannerTxt}>
@@ -540,9 +546,6 @@ const s = StyleSheet.create({
     height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
   // no uppercase, no wide spacing; 12 sp is the smallest text in the App; no fixed height (the label may need the room for font scale)
   navLabel: { fontSize: 12, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_500Medium' },
-  stagingBanner:    { backgroundColor: '#7c3aed', paddingVertical: 3, alignItems: 'center' },
-  stagingBannerTxt: { color: '#fff', fontSize: 10, fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 1.5, textTransform: 'uppercase' },
   staleBanner:      { backgroundColor: '#7a5f20', paddingVertical: 5, paddingHorizontal: 12, alignItems: 'center' },
   staleBannerTxt:   { color: '#f0ebe0', fontSize: 11, fontFamily: 'Montserrat_500Medium',
     textAlign: 'center' },
