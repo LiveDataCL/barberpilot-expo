@@ -1,4 +1,3 @@
-'use strict';
 // Presence logic of the App's staff screens (pure: no UI, no network). Tested with `node --test` (see presenciaLogica.test.js).
 // The rules come from the server: a stamp needs a presence of the day and a paid service; the App only chooses.
 
@@ -73,7 +72,7 @@ function msHastaRefresco(msHastaProxima) {
   return Math.max(200, n + 150);
 }
 
-module.exports = {
+export {
   presenciaPreseleccionada,
   cuerpoConLealtad,
   esConflictoDeLealtad,
@@ -82,3 +81,13 @@ module.exports = {
   textoLlegadaRecepcion,
   msHastaRefresco,
 };
+
+// Message for a QR that cannot be shown (the screen never shows an older code instead).
+export function mensajeQr(status, j) {
+  const e = (j && j.error) || '';
+  if (status === 401 || status === 403) return 'Tu sesión venció. Ingresa de nuevo para ver el QR.';
+  if (status === 409 && e === 'loyalty_desactivado') return 'La tarjeta de sellos está desactivada.';
+  if (status === 409 && e === 'club_url_no_configurada') return 'Falta la dirección del club en la configuración.';
+  if (status === 503) return 'El QR no está configurado en el servidor.';
+  return 'No se pudo generar el QR.';
+}

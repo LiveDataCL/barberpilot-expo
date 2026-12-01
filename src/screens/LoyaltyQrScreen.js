@@ -3,16 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal } from 'react-native';
 import { fetchAutenticado } from '../services/api';
-import { msHastaRefresco } from '../services/presenciaLogica';
-
-export function mensajeQr(status, j) {
-  const e = (j && j.error) || '';
-  if (status === 401 || status === 403) return 'Tu sesión venció. Ingresa de nuevo para ver el QR.';
-  if (status === 409 && e === 'loyalty_desactivado') return 'La tarjeta de sellos está desactivada.';
-  if (status === 409 && e === 'club_url_no_configurada') return 'Falta la dirección del club en la configuración.';
-  if (status === 503) return 'El QR no está configurado en el servidor.';
-  return 'No se pudo generar el QR.';
-}
+import { msHastaRefresco, mensajeQr } from '../services/presenciaLogica';
 
 export default function LoyaltyQrScreen() {
   const [qr, setQr] = useState(null);          // in memory only

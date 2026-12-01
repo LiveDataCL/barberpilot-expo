@@ -1,8 +1,7 @@
-'use strict';
 // Run: node --test src/services/presenciaLogica.test.js   (no dependencies; no package.json change)
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const L = require('./presenciaLogica');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from './presenciaLogica.js';
 
 test('pre-selection: only the presence of the same customer (customer id)', () => {
   const presentes = [
