@@ -1,49 +1,49 @@
 // Run: node --test src/services/ambiente.test.js   (no dependencies; no package.json change)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { infoAmbiente, HOST_PRODUCCION } from './ambiente.js';
+import { infoAmbiente, HOST_PRODUCCION, HOST_STAGING } from './ambiente.js';
 
 const PROD = 'https://' + HOST_PRODUCCION;
-const STG = 'https://barberpilot-api-staging-staging.up.railway.app';
+const STG = 'https://' + HOST_STAGING;
 
-test('production build on the production API: no banner', () => {
-  const i = infoAmbiente('production', PROD);
-  assert.equal(i.visible, false);
-  assert.equal(i.alerta, false);
+// The three cases the owner set, plus the fail-closed rest.
+
+test('case 1: production host and no explicit non-production env -> NO banner (team phones after an OTA)', () => {
+  for (const env of [undefined, '', '   ', 'sin-definir', 'production']) {
+    const i = infoAmbiente(env, PROD);
+    assert.equal(i.visible, false, 'env=' + JSON.stringify(env));
+    assert.equal(i.alerta, false);
+  }
 });
 
-test('staging build on the staging API: visible banner with the API host, no alert', () => {
-  const i = infoAmbiente('staging', STG);
+test('case 2: staging host -> purple STAGING banner with the host, no alert', () => {
+  for (const env of ['staging', 'sin-definir', undefined]) {
+    const i = infoAmbiente(env, STG);
+    assert.equal(i.visible, true);
+    assert.equal(i.alerta, false);
+    assert.match(i.texto, /AMBIENTE STAGING · API barberpilot-api-staging-staging\.up\.railway\.app/);
+  }
+});
+
+test('case 3: explicit non-production env pointing at the production host -> RED alert with the host', () => {
+  for (const env of ['staging', 'development', 'preview', 'test']) {
+    const i = infoAmbiente(env, PROD);
+    assert.equal(i.visible, true, env);
+    assert.equal(i.alerta, true, env);
+    assert.match(i.texto, /API DE PRODUCCIÓN/);
+    assert.match(i.texto, new RegExp(HOST_PRODUCCION.replace(/\./g, '\\.')));
+  }
+});
+
+test('an unknown host is never silent: purple banner naming the host', () => {
+  const i = infoAmbiente('production', 'https://otro.example.com');
   assert.equal(i.visible, true);
   assert.equal(i.alerta, false);
-  assert.equal(i.host, 'barberpilot-api-staging-staging.up.railway.app');
-  assert.match(i.texto, /AMBIENTE STAGING · API barberpilot-api-staging-staging\.up\.railway\.app/);
+  assert.match(i.texto, /API NO RECONOCIDA · otro\.example\.com/);
 });
 
-test('a staging build pointing at PRODUCTION raises the alert (the misconfiguration this guards against)', () => {
-  const i = infoAmbiente('staging', PROD);
-  assert.equal(i.visible, true);
-  assert.equal(i.alerta, true);
-  assert.match(i.texto, /API DE PRODUCCIÓN/);
-});
-
-test('unset build variable fails closed: banner shown, and an unset build on production is an alert', () => {
-  const sinEnv = infoAmbiente(undefined, STG);
-  assert.equal(sinEnv.visible, true);
-  assert.equal(sinEnv.env, 'sin-definir');
-  const sinEnvProd = infoAmbiente('', PROD);
-  assert.equal(sinEnvProd.visible, true, 'never silently hidden when the variable is missing');
-  assert.equal(sinEnvProd.alerta, true);
-});
-
-test('malformed or empty API URL: banner shown with a clear host label, never a crash', () => {
-  assert.equal(infoAmbiente('production', 'no es una url').host, '(URL inválida)');
+test('a malformed or missing API URL is never silent either', () => {
   assert.equal(infoAmbiente('production', 'no es una url').visible, true);
-  assert.equal(infoAmbiente('production', undefined).host, '(URL inválida)');
-});
-
-test('a production build on another host is shown (not hidden)', () => {
-  const i = infoAmbiente('production', STG);
-  assert.equal(i.visible, true);
-  assert.equal(i.alerta, false);
+  assert.equal(infoAmbiente('production', 'no es una url').host, '(URL inválida)');
+  assert.equal(infoAmbiente('production', undefined).visible, true);
 });
