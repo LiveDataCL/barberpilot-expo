@@ -12,6 +12,8 @@ import { api, fetchAutenticado } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
+import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion } from '../services/presenciaLogica';
+import LoyaltyQrScreen from './LoyaltyQrScreen';
 const { width } = Dimensions.get('window');
 
 function minsHasta(hora) {
@@ -40,6 +42,7 @@ const TABS_ADMIN = [
   { id: 'recepcion',  label: 'Recepción', icon: 'notifications-outline' },
   { id: 'sillas',     label: 'Sillas',    icon: 'cut-outline' },
   { id: 'registrar',  label: 'Registrar', icon: 'add-circle-outline' },
+  { id: 'qr',         label: 'QR',        icon: 'qr-code-outline' },
   { id: 'horario',    label: 'Horario',   icon: 'time-outline' },
   { id: 'agenda',     label: 'Agenda',    icon: 'calendar-outline' },
 ];
@@ -250,7 +253,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         bebida: recBebida.trim() || null,
         bebida_es_otro: !!recBebida.trim(),
       };
-      const res = await fetch(`${API_URL}/queue/control/checkin`, {
+      const res = await fetchAutenticado('/queue/control/checkin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -261,6 +264,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         return;
       }
       setRecResultado({
+        presenciaHoy: !!res.presencia_hoy,
         nombre: recNombre.trim(),
         status: res.status,
         resolvedBarberId: res.resolved_barber_id,
@@ -435,6 +439,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         titulo = 'En cola';
         detalle = 'Posición #' + r.queuePosition + ', esperando a ' + (r.resolvedBarberName || '') + ' · ~' + r.esperaMin + ' min';
       }
+      if (r.presenciaHoy) detalle = (detalle || '') + '\n' + textoLlegadaRecepcion(true);
       return (
         <View style={s.center}>
           <Text style={{ fontSize: 48, marginBottom: 12 }}>OK</Text>
@@ -586,9 +591,38 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const [cobroOtro, setCobroOtro] = useState('');
   const [cobroBusy, setCobroBusy] = useState(false);
   const [cobroMsg, setCobroMsg] = useState(null);
+  const [cobroPresentes, setCobroPresentes] = useState(null);   // null: loyalty off or not loaded
+  const [cobroEleccion, setCobroEleccion] = useState(null);     // { tipo: 'presencia'|'manual'|'sin', presencia_id? } | null
+  const [cobroManualTel, setCobroManualTel] = useState('');
+  const [cobroManualPrev, setCobroManualPrev] = useState(null);
+  // Presences of today for the sale. Pre-selected only when the queue customer is the presence's customer (identity).
+  const cargarPresentesCobro = async (entry) => {
+    setCobroPresentes(null); setCobroEleccion(null); setCobroManualPrev(null); setCobroManualTel('');
+    try {
+      const j = await fetchAutenticado('/api/v2/loyalty/presentes-hoy').then((r) => r.json());
+      if (!j || !j.ok || !j.activo) return;
+      const lista = j.presentes || [];
+      setCobroPresentes(lista);
+      const pre = presenciaPreseleccionada(lista, entry && entry.cliente_id);
+      if (pre) setCobroEleccion({ tipo: 'presencia', presencia_id: pre });
+    } catch { /* without the list the sale goes without a presence choice: the server applies its own rule */ }
+  };
+  const verificarManualCobro = async () => {
+    setCobroManualPrev(null);
+    try {
+      const j = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono: cobroManualTel }) }).then((r) => r.json());
+      if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
+      const c = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono: cobroManualTel, confirmar: true }) }).then((r) => r.json());
+      if (!c.ok) { setCobroManualPrev('No se registró la llegada: ' + (c.error || '')); return; }
+      setCobroEleccion({ tipo: 'manual', presencia_id: c.presencia_id });
+      setCobroManualPrev('Llegada registrada (auditada): ' + c.nombre + ' · ••••' + c.ultimos4);
+    } catch { setCobroManualPrev('Sin conexión. Intenta de nuevo.'); }
+  };
+
   const abrirCobro = (barbero, entry) => {
     setCobroPago(null); setCobroPropinaModo('ninguna'); setCobroOtro(''); setCobroMsg(null);
     setCobro({ barbero, entry });
+    cargarPresentesCobro(entry);
   };
   const cerrarCobro = () => { if (!cobroBusy) setCobro(null); };
   // ── Cerrar sin cobro (Sillas, admin): a reason is required; the server audits the actor and excludes the entry from counts.
@@ -672,15 +706,70 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const est = estadoCobro({ catalogo, servicio: entry.service, pago: cobroPago, propina, busy: false });
     if (!est.puedeConfirmar) { setCobroMsg({ texto: est.motivo }); return; }
     setCobroBusy(true); setCobroMsg(null);
-    const res = await enviarCobro(fetchAutenticado, { queue_id: entry.id, bid: barbero.bid, pago: cobroPago, propina });
+    const base = { queue_id: entry.id, bid: barbero.bid, pago: cobroPago, propina };
+    const res = await enviarCobro(fetchAutenticado, cuerpoConLealtad(base, cobroEleccion));
     setCobroBusy(false);
+    if (res.estado === 'conflicto_lealtad') {
+      Alert.alert('El cliente y la presencia no coinciden', res.payload.detalle || '', [
+        ...opcionesDeConflicto(res.payload).map((o) => ({ text: o.texto, onPress: () => reenviarCobroConEleccion(base, o.tipo, est) })),
+        { text: 'Cancelar', style: 'cancel' },
+      ]);
+      return;
+    }
     if (res.estado === 'ok') {
       setCobro(null);
-      Alert.alert('Cobro registrado', est.resumen.textoMonto + ' · barbero ' + est.resumen.textoBarbero + '. La silla queda libre.');
+      const txt = textoLealtadCobro(res.data && res.data.loyalty);
+      Alert.alert('Cobro registrado', est.resumen.textoMonto + ' · barbero ' + est.resumen.textoBarbero + '. La silla queda libre.' + (txt ? '\n' + txt : ''));
     } else {
       setCobroMsg({ texto: res.mensaje });
     }
     cargar(true);   // the card updates right after, whatever the answer was
+  };
+  // the staff's choice in the conflict dialog is sent with the same sale (audited on the server)
+  const reenviarCobroConEleccion = async (base, tipo, est) => {
+    setCobroBusy(true);
+    const res = await enviarCobro(fetchAutenticado, { ...cuerpoConLealtad(base, cobroEleccion), loyalty_mismatch_choice: tipo });
+    setCobroBusy(false);
+    if (res.estado === 'ok') {
+      setCobro(null);
+      const txt = textoLealtadCobro(res.data && res.data.loyalty);
+      Alert.alert('Cobro registrado', est.resumen.textoMonto + '. La silla queda libre.' + (txt ? '\n' + txt : ''));
+    } else {
+      setCobroMsg({ texto: res.mensaje });
+    }
+    cargar(true);
+  };
+  const renderPresenciaCobro = () => {
+    if (!cobroPresentes) return null;
+    const fila = (on) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 12, borderWidth: 1, marginBottom: 6,
+      borderColor: on ? COLORS.gold : COLORS.border, backgroundColor: on ? 'rgba(201,168,76,.12)' : COLORS.s2 });
+    const campo = { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2, color: COLORS.text, paddingHorizontal: 12, fontSize: 16 };
+    return (
+      <View style={{ marginTop: 10 }}>
+        <Text style={s.cardTitle}>Sello de fidelidad</Text>
+        {cobroPresentes.map((p) => (
+          <TouchableOpacity key={String(p.presencia_id)} disabled={cobroBusy} onPress={() => setCobroEleccion({ tipo: 'presencia', presencia_id: p.presencia_id })}
+            style={fila(!!cobroEleccion && cobroEleccion.presencia_id === p.presencia_id)}>
+            <Text style={{ color: COLORS.text, fontWeight: '600' }}>{p.nombre} · ••••{p.ultimos4}</Text>
+          </TouchableOpacity>
+        ))}
+        <TouchableOpacity disabled={cobroBusy} onPress={() => setCobroEleccion({ tipo: 'sin' })} style={fila(!!cobroEleccion && cobroEleccion.tipo === 'sin')}>
+          <Text style={{ color: COLORS.text2 }}>Sin sello para esta venta</Text>
+        </TouchableOpacity>
+        <TouchableOpacity disabled={cobroBusy} onPress={() => setCobroEleccion({ tipo: 'manual_pendiente' })} style={fila(!!cobroEleccion && cobroEleccion.tipo.indexOf('manual') === 0)}>
+          <Text style={{ color: COLORS.text2 }}>Cliente sin escanear: entrar su teléfono</Text>
+        </TouchableOpacity>
+        {!!cobroEleccion && cobroEleccion.tipo === 'manual_pendiente' && (
+          <View style={{ marginTop: 4 }}>
+            <TextInput value={cobroManualTel} onChangeText={setCobroManualTel} keyboardType="phone-pad" placeholder="Teléfono" placeholderTextColor={COLORS.text3} style={campo} />
+            <TouchableOpacity onPress={verificarManualCobro} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+              <Text style={{ color: COLORS.gold, fontWeight: '600' }}>Verificar</Text>
+            </TouchableOpacity>
+            {!!cobroManualPrev && <Text style={{ fontSize: 13, color: COLORS.text2, marginTop: 4 }}>{cobroManualPrev}</Text>}
+          </View>
+        )}
+      </View>
+    );
   };
   const renderCobroSheet = () => {
     if (!cobro) return null;
@@ -742,6 +831,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
               )}
             </View>
 
+            {renderPresenciaCobro()}
             {est.motivo && est.resumen && <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 10 }}>{est.motivo}</Text>}
             {cobroMsg && <Text style={{ fontSize: 14, color: COLORS.red, marginTop: 12 }}>{cobroMsg.texto}</Text>}
 
@@ -1003,6 +1093,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         tab === 'registrar'  ? renderRegistrar()  :
         tab === 'recepcion'  ? renderRecepcion()  :
         tab === 'sillas'     ? renderSillas()     :
+        tab === 'qr'         ? <LoyaltyQrScreen /> :
         tab === 'horario'    ? <HorarioAdmin registrosHoy={regsHoy} /> :
         null
       )}

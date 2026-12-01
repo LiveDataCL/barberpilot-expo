@@ -115,6 +115,8 @@ export async function enviarCobro(fetchAutenticado, body) {
   let j = {};
   try { j = await r.json(); } catch { /* non-JSON: handled by status */ }
   if (r.ok && j.ok) return { estado: 'ok', data: j, mensaje: 'Cobro registrado.' };
+  // a loyalty decision the staff must make (the queue customer and the presence differ): asked before anything is written
+  if (r.status === 409 && j.error === 'loyalty_mismatch') return { estado: 'conflicto_lealtad', payload: j, mensaje: j.detalle || 'Elige a quién se suma el sello.' };
   return mensajeDeRespuesta(r.status, j);
 }
 
