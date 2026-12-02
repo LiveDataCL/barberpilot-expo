@@ -1,0 +1,80 @@
+// Run: node --test src/services/llegadaFixes.test.js   (no dependencies; no package.json change)
+// Staff test report 7: wording ("llegada", not "presencia"), the day-cap reason, the mismatch options, one result message.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from './presenciaLogica.js';
+
+test('mismatch options: the queue customer\'s stamp is offered only when the server lists it, and first', () => {
+  const payload = {
+    opciones: ['cola', 'presencia', 'ninguno'],
+    cola: { nombre: 'Ana', ultimos4: '1040', puede_sumar: true },
+    presencia: { nombre: 'Beto', ultimos4: '1039' },
+  };
+  const o = L.opcionesDeConflicto(payload);
+  assert.deepEqual(o.map((x) => x.tipo), ['cola', 'presencia', 'ninguno']);
+  assert.equal(o[0].texto, 'Sumar a Ana · ••••1040');
+  assert.equal(o[1].texto, 'Sumar a Beto · ••••1039');
+  assert.equal(o[2].texto, 'No sumar');
+});
+
+test('mismatch options: when the queue customer cannot stamp, that option is absent (only the arrival\'s owner and "No sumar")', () => {
+  const payload = {
+    opciones: ['presencia', 'ninguno'],
+    cola: { nombre: 'Ana', ultimos4: '1040', puede_sumar: false },
+    presencia: { nombre: 'Beto', ultimos4: '1039' },
+  };
+  const o = L.opcionesDeConflicto(payload);
+  assert.deepEqual(o.map((x) => x.tipo), ['presencia', 'ninguno']);
+  assert.ok(!o.some((x) => /Ana/.test(x.texto)), 'the queue customer is not offered');
+});
+
+test('mismatch options: without a list from the server, only the safe choices are offered', () => {
+  const o = L.opcionesDeConflicto({ cola: { nombre: 'Ana', ultimos4: '1040' }, presencia: { nombre: 'Beto', ultimos4: '1039' } });
+  assert.deepEqual(o.map((x) => x.tipo), ['presencia', 'ninguno']);
+});
+
+test('mismatch options: an unknown option from the server is never shown, including inherited object keys', () => {
+  const o = L.opcionesDeConflicto({ opciones: ['cola', 'algo_nuevo', 'ninguno', 'constructor', 'toString'], cola: { nombre: 'Ana' } });
+  assert.deepEqual(o.map((x) => x.tipo), ['cola', 'ninguno']);
+});
+
+test('mismatch title and detail use the staff wording ("llegada")', () => {
+  assert.equal(L.TITULO_CONFLICTO, 'La llegada no coincide con el cliente de la silla');
+  const c = L.esConflictoDeLealtad(409, { error: 'loyalty_mismatch' });
+  assert.equal(c.detalle, 'Elige a quién se suma el sello.');
+});
+
+test('no staff-facing text in these helpers says "presencia" (the word is an identifier only)', () => {
+  const textos = [
+    L.TITULO_CONFLICTO,
+    L.TEXTO_ENTRADA_ABIERTA,
+    ...L.opcionesDeConflicto({ opciones: ['cola', 'presencia', 'ninguno'], cola: { nombre: 'A' }, presencia: { nombre: 'B' } }).map((x) => x.texto),
+    L.textoLealtadCobro({ resultado: 'dia_ya_sellado', nombre: 'Ana' }),
+    L.esConflictoDeLealtad(409, { error: 'loyalty_mismatch' }).detalle,
+  ];
+  for (const t of textos) assert.doesNotMatch(t, /presencia/i, t);
+});
+
+test('day cap: the reason names the customer and says the limit', () => {
+  assert.equal(L.textoLealtadCobro({ resultado: 'dia_ya_sellado', nombre: 'Ana' }), 'Fidelidad: Ana ya recibió su sello hoy (máximo uno por día)');
+  assert.equal(L.textoLealtadCobro({ resultado: 'dia_ya_sellado' }), 'Fidelidad: este cliente ya recibió su sello hoy (máximo uno por día)');
+});
+
+test('a refused "cola" choice has its own reason text (never a blank result)', () => {
+  assert.equal(L.textoLealtadCobro({ resultado: 'cola_no_puede_sellar' }), 'Fidelidad: sin sello, ese cliente no puede recibir sello hoy');
+});
+
+test('"no hay llegada registrada" is used only when there truly is no arrival', () => {
+  assert.match(L.textoLealtadCobro({ resultado: 'sin_presencia' }), /no hay llegada registrada/);
+  assert.doesNotMatch(L.textoLealtadCobro({ resultado: 'dia_ya_sellado', nombre: 'Ana' }), /no hay llegada/);
+});
+
+test('one result message for both paths: with the barber amount, and the loyalty line when there is one', () => {
+  const resumen = { textoMonto: '$13.000', textoBarbero: '$6.500' };
+  assert.equal(L.textoCobroRegistrado(resumen, ''), '$13.000 · barbero $6.500. La silla queda libre.');
+  assert.equal(L.textoCobroRegistrado(resumen, 'Fidelidad: sello 2/4'), '$13.000 · barbero $6.500. La silla queda libre.\nFidelidad: sello 2/4');
+});
+
+test('Recepción warning text is exact', () => {
+  assert.equal(L.TEXTO_ENTRADA_ABIERTA, 'Este cliente ya tiene una entrada abierta hoy');
+});

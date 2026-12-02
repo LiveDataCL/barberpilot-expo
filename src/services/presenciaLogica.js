@@ -26,21 +26,37 @@ function cuerpoConLealtad(base, eleccion) {
 function esConflictoDeLealtad(status, cuerpo) {
   if (status !== 409 || !cuerpo || cuerpo.error !== 'loyalty_mismatch') return null;
   return {
-    detalle: cuerpo.detalle || 'El cliente de la cola y la presencia no coinciden.',
+    detalle: cuerpo.detalle || 'Elige a quién se suma el sello.',
     cola: cuerpo.cola || null,
     presencia: cuerpo.presencia || null,
   };
 }
 
-// Opciones del diálogo de conflicto: lo que el servidor permite, en su orden.
+// Options of the mismatch dialog, in the order the server sends them. The queue customer's stamp is offered only when the
+// server says that member can still stamp today (payload.cola.puede_sumar via payload.opciones). Without a list from the
+// server, only the safe choices are offered: the arrival's owner, or no stamp.
 function opcionesDeConflicto(payload) {
   const p = (payload && payload.presencia) || {};
   const c = (payload && payload.cola) || {};
-  return [
-    { tipo: 'presencia', texto: 'Sumar el sello a ' + (p.nombre || 'la presencia') + (p.ultimos4 ? ' · ••••' + p.ultimos4 : '') },
-    { tipo: 'cola', texto: 'Sumar el sello a ' + (c.nombre || 'quien está en cola') + (c.ultimos4 ? ' · ••••' + c.ultimos4 : '') },
-    { tipo: 'ninguno', texto: 'No sumar sello a ninguno' },
-  ];
+  const lista = Array.isArray(payload && payload.opciones) ? payload.opciones : ['presencia', 'ninguno'];
+  const etiqueta = (x) => (x.nombre || '') + (x.ultimos4 ? ' · ••••' + x.ultimos4 : '');
+  const texto = {
+    cola: 'Sumar a ' + (etiqueta(c) || 'cliente de la silla'),
+    presencia: 'Sumar a ' + (etiqueta(p) || 'dueño de la llegada'),
+    ninguno: 'No sumar',
+  };
+  return lista.filter((t) => Object.prototype.hasOwnProperty.call(texto, t)).map((t) => ({ tipo: t, texto: texto[t] }));
+}
+
+// Mismatch dialog title (staff wording: "llegada", never "presencia").
+const TITULO_CONFLICTO = 'La llegada no coincide con el cliente de la silla';
+
+// Recepción warning: the customer already has an open queue row today. Warn only; the staff may continue.
+const TEXTO_ENTRADA_ABIERTA = 'Este cliente ya tiene una entrada abierta hoy';
+
+// The result line of a closing, for both paths (normal and mismatch). One function so the two cannot drift again.
+function textoCobroRegistrado(resumen, loyaltyTxt) {
+  return (resumen.textoMonto || '') + ' · barbero ' + (resumen.textoBarbero || '') + '. La silla queda libre.' + (loyaltyTxt ? '\n' + loyaltyTxt : '');
 }
 
 // Short text of the loyalty outcome returned with a closing (mirrors the panel's wording).
@@ -48,6 +64,8 @@ function textoLealtadCobro(l) {
   if (!l) return '';
   switch (l.resultado) {
     case 'sello': return 'Fidelidad: sello ' + l.sellos_ciclo + '/' + l.sellos_requeridos + (l.premio_emitido != null ? ' · premio emitido' : '');
+    case 'dia_ya_sellado': return 'Fidelidad: ' + (l.nombre || 'este cliente') + ' ya recibió su sello hoy (máximo uno por día)';
+    case 'cola_no_puede_sellar': return 'Fidelidad: sin sello, ese cliente no puede recibir sello hoy';
     case 'sin_presencia': return 'Fidelidad: sin sello, no hay llegada registrada de este cliente hoy';
     case 'presencia_usada': return 'Fidelidad: esa llegada ya se usó en otra venta';
     case 'presencia_no_valida': return 'Fidelidad: esa llegada no es válida para esta venta';
@@ -80,6 +98,9 @@ export {
   textoLealtadCobro,
   textoLlegadaRecepcion,
   msHastaRefresco,
+  textoCobroRegistrado,
+  TITULO_CONFLICTO,
+  TEXTO_ENTRADA_ABIERTA,
 };
 
 // Message for a QR that cannot be shown (the screen never shows an older code instead).

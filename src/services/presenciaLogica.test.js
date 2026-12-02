@@ -46,11 +46,11 @@ test('conflict: a 409 loyalty_mismatch is recognised with both customers; other 
   assert.equal(L.esConflictoDeLealtad(409, null), null);
 });
 
-test('conflict options: the three choices the server allows, with names and last 4 digits', () => {
-  const o = L.opcionesDeConflicto({ presencia: { nombre: 'Bruno', ultimos4: '9999' }, cola: { nombre: 'Carla', ultimos4: '4444' } });
-  assert.deepEqual(o.map((x) => x.tipo), ['presencia', 'cola', 'ninguno']);
-  assert.match(o[0].texto, /Bruno · ••••9999/);
-  assert.match(o[1].texto, /Carla · ••••4444/);
+test('conflict options: the choices the server lists, in its order, with names and last 4 digits', () => {
+  const o = L.opcionesDeConflicto({ opciones: ['cola', 'presencia', 'ninguno'], presencia: { nombre: 'Bruno', ultimos4: '9999' }, cola: { nombre: 'Carla', ultimos4: '4444' } });
+  assert.deepEqual(o.map((x) => x.tipo), ['cola', 'presencia', 'ninguno']);
+  assert.match(o[0].texto, /Carla · ••••4444/);
+  assert.match(o[1].texto, /Bruno · ••••9999/);
 });
 
 test('outcome text: the same wording as the panel', () => {

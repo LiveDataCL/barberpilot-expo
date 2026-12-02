@@ -12,7 +12,7 @@ import { api, fetchAutenticado } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
-import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion } from '../services/presenciaLogica';
+import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA } from '../services/presenciaLogica';
 import LoyaltyQrScreen from './LoyaltyQrScreen';
 const { width } = Dimensions.get('window');
 
@@ -235,10 +235,25 @@ export default function AdminScreen({ onLogout, catalogo }) {
   };
 
   // ── Recepción: registrar + iniciar (POST /queue/control/checkin) ─────────
-  const registrarRecepcion = async () => {
+  // forzar: the staff chose "Continuar" in the warning below. A failed pre-check never blocks (the warning is informative).
+  const registrarRecepcion = async (forzar) => {
     if (!recNombre.trim()) { Alert.alert('Falta el nombre'); return; }
     if (!recBid) { Alert.alert('Elige un barbero'); return; }
     if (!recSvcNom) { Alert.alert('Elige un servicio'); return; }
+    if (forzar !== true && recTel.trim()) {
+      let abierta = false;
+      try {
+        const j = await fetchAutenticado('/queue/control/abierta-hoy?phone=' + encodeURIComponent(recTel.trim())).then(r => r.json());
+        abierta = !!(j && j.ok && j.abierta);
+      } catch (e) { abierta = false; }
+      if (abierta) {
+        Alert.alert(TEXTO_ENTRADA_ABIERTA, '', [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Continuar', onPress: () => registrarRecepcion(true) },
+        ]);
+        return;
+      }
+    }
     setRecEnviando(true);
     try {
       const body = {
@@ -543,7 +558,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         <TouchableOpacity
           style={{ backgroundColor: COLORS.gold, borderRadius: 14, padding: 18, alignItems: 'center',
             opacity: recEnviando ? 0.55 : 1 }}
-          onPress={registrarRecepcion} disabled={recEnviando}>
+          onPress={() => registrarRecepcion(false)} disabled={recEnviando}>
           {recEnviando
             ? <ActivityIndicator color={COLORS.bg} />
             : <Text style={{ fontSize: 17, color: COLORS.bg, fontWeight: '700' }}>Registrar e iniciar</Text>
@@ -710,7 +725,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const res = await enviarCobro(fetchAutenticado, cuerpoConLealtad(base, cobroEleccion));
     setCobroBusy(false);
     if (res.estado === 'conflicto_lealtad') {
-      Alert.alert('El cliente y la presencia no coinciden', res.payload.detalle || '', [
+      Alert.alert(TITULO_CONFLICTO, res.payload.detalle || '', [
         ...opcionesDeConflicto(res.payload).map((o) => ({ text: o.texto, onPress: () => reenviarCobroConEleccion(base, o.tipo, est) })),
         { text: 'Cancelar', style: 'cancel' },
       ]);
@@ -719,7 +734,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     if (res.estado === 'ok') {
       setCobro(null);
       const txt = textoLealtadCobro(res.data && res.data.loyalty);
-      Alert.alert('Cobro registrado', est.resumen.textoMonto + ' · barbero ' + est.resumen.textoBarbero + '. La silla queda libre.' + (txt ? '\n' + txt : ''));
+      Alert.alert('Cobro registrado', textoCobroRegistrado(est.resumen, txt));
     } else {
       setCobroMsg({ texto: res.mensaje });
     }
@@ -733,7 +748,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     if (res.estado === 'ok') {
       setCobro(null);
       const txt = textoLealtadCobro(res.data && res.data.loyalty);
-      Alert.alert('Cobro registrado', est.resumen.textoMonto + '. La silla queda libre.' + (txt ? '\n' + txt : ''));
+      Alert.alert('Cobro registrado', textoCobroRegistrado(est.resumen, txt));
     } else {
       setCobroMsg({ texto: res.mensaje });
     }
