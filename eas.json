@@ -31,6 +31,18 @@
         "buildType": "apk"
       }
     },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "preview",
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_API_URL": "https://barberpilot-api-staging-staging.up.railway.app"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "channel": "production",

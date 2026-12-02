@@ -1,3 +1,6 @@
+// The preview guard must be the FIRST import: it installs the fetch refusal before any other module can capture fetch.
+import { ES_PREVIEW } from './src/services/previewGuard';
+import PreviewShell from './src/components/PreviewShell';
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -66,6 +69,8 @@ const TABS_BARBERO = [
 ];
 
 async function registrarPushToken(bid) {
+  // Preview: push registration is off (no push client for the preview id; its token must never reach the API).
+  if (ES_PREVIEW) return;
   const log = ['bid: ' + bid, 'OS: ' + Platform.OS, 'isDevice: ' + Device.isDevice];
   try {
     if (Platform.OS === 'web') {
@@ -141,12 +146,15 @@ async function registrarPushToken(bid) {
 }
 
 // The environment banner is drawn over every screen, including the login and the PIN setup.
+// The preview shell blocks the App until the read-only guard is confirmed (production: renders the children unchanged).
 export default function App() {
   return (
-    <View style={{ flex: 1 }}>
-      <AppRaiz />
-      <BannerAmbiente />
-    </View>
+    <PreviewShell>
+      <View style={{ flex: 1 }}>
+        <AppRaiz />
+        <BannerAmbiente />
+      </View>
+    </PreviewShell>
   );
 }
 
