@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { API_URL } from '../constants';
+import { cabeceraDispositivoActual } from './deviceId';
 
 // Admin fingerprint ("huella en este equipo").
 // The device keeps {device_id, device_token} in SecureStore with requireAuthentication: the phone's biometric or
@@ -55,7 +56,7 @@ export async function registrarDispositivoAdmin(sessionToken) {
   try {
     const r = await fetch(`${API_URL}/api/v2/auth/device/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}`, ...(await cabeceraDispositivoActual()) },
       body: JSON.stringify({ device_label: `Admin · ${Platform.OS === 'ios' ? 'iPhone' : 'Android'}` }),
     });
     if (!r.ok) return false;
@@ -79,7 +80,7 @@ export async function desbloquearAdmin() {
   try {
     r = await fetch(`${API_URL}/api/v2/auth/device/unlock`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await cabeceraDispositivoActual()) },
       body: JSON.stringify({ device_id: lectura.creds.device_id, device_token: lectura.creds.device_token }),
       signal: controller.signal,
     });

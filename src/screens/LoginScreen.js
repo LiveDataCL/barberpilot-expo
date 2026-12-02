@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { COLORS, ADMIN, SOCIOS, API_URL } from '../constants';
 import { desbloquearAdmin, registrarDispositivoAdmin, hayRegistroLocal } from '../services/deviceAdmin';
+import { cabeceraDispositivoActual } from '../services/deviceId';
 import { useBarberos } from '../hooks/useBarberos';
 
 const { width, height } = Dimensions.get('window');
@@ -173,7 +174,7 @@ export default function LoginScreen({ onLogin, pinAdminInicial = false }) {
     try {
       const res = await fetch(`${API_URL}/api/v2/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await cabeceraDispositivoActual()) },
         body: JSON.stringify({ tenant_id: 'saulfino', bid: perfil.bid, pin: p }),
       });
       let json = {};

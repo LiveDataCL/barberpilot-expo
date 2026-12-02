@@ -2,10 +2,12 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   RefreshControl, ActivityIndicator, TextInput, Alert,
-  Dimensions, Modal,
+  Dimensions, Modal, Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL, COLORS, fmt, fmtM, hoy, SERVICIOS_FALLBACK } from '../constants';
+import CampoTelefono from '../components/CampoTelefono';
+import { telefonoCompleto } from '../services/telefonoInput';
 import HorarioAdmin from '../components/HorarioAdmin';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado } from '../services/api';
@@ -78,6 +80,23 @@ export default function AdminScreen({ onLogout, catalogo }) {
 
   // ── Recepción (walk-in check-in) ──────────────────────────────
   const [recTel,          setRecTel]          = useState('');
+  // Keyboard: the phone field of the open screen (Recepción or the Cobrar picker) is scrolled above the keyboard.
+  const recScrollRef = useRef(null);      // Recepción's ScrollView
+  const yRecTelRef = useRef(null);        // y of the Recepción phone block inside that ScrollView
+  const sheetRef = useRef(null);          // the Cobrar picker's ScrollView (inside its Modal)
+  const yManualRef = useRef(null);        // y of the manual-phone block inside that ScrollView
+  const campoActivo = useRef(null);       // 'rec' | 'cobro' | null: which phone field has the focus
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      if (campoActivo.current === 'rec' && recScrollRef.current && yRecTelRef.current != null) {
+        recScrollRef.current.scrollTo({ y: Math.max(0, yRecTelRef.current - 24), animated: true });
+      }
+      if (campoActivo.current === 'cobro' && sheetRef.current && yManualRef.current != null) {
+        sheetRef.current.scrollTo({ y: Math.max(0, yManualRef.current - 24), animated: true });
+      }
+    });
+    return () => sub.remove();
+  }, []);
   const [recNombre,       setRecNombre]       = useState('');
   const [recBuscando,     setRecBuscando]     = useState(false);
   const [recUltimaVisita, setRecUltimaVisita] = useState(null);
@@ -209,11 +228,12 @@ export default function AdminScreen({ onLogout, catalogo }) {
     setRecTel(tel);
     setRecUltimaVisita(null);
     if (recLookupTimer.current) clearTimeout(recLookupTimer.current);
-    if (!tel || tel.length < 8) { setRecBuscando(false); return; }
+    const completo = telefonoCompleto(tel);   // only a complete number is looked up
+    if (!completo) { setRecBuscando(false); return; }
     recLookupTimer.current = setTimeout(async () => {
       setRecBuscando(true);
       try {
-        const r = await fetch(`${API_URL}/clientes/lookup?phone=${encodeURIComponent(tel)}`).then(x => x.json());
+        const r = await fetch(`${API_URL}/clientes/lookup?phone=${encodeURIComponent(completo)}`).then(x => x.json());
         if (r.ok && r.found && r.cliente) {
           setRecNombre(r.cliente.nombre || '');
           // ultima_visita here comes from cliente.ultima_visita (a raw
@@ -240,10 +260,11 @@ export default function AdminScreen({ onLogout, catalogo }) {
     if (!recNombre.trim()) { Alert.alert('Falta el nombre'); return; }
     if (!recBid) { Alert.alert('Elige un barbero'); return; }
     if (!recSvcNom) { Alert.alert('Elige un servicio'); return; }
-    if (forzar !== true && recTel.trim()) {
+    const telRec = telefonoCompleto(recTel);   // a partial number is never sent
+    if (forzar !== true && telRec) {
       let abierta = false;
       try {
-        const j = await fetchAutenticado('/queue/control/abierta-hoy?phone=' + encodeURIComponent(recTel.trim())).then(r => r.json());
+        const j = await fetchAutenticado('/queue/control/abierta-hoy?phone=' + encodeURIComponent(telRec)).then(r => r.json());
         abierta = !!(j && j.ok && j.abierta);
       } catch (e) { abierta = false; }
       if (abierta) {
@@ -258,7 +279,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     try {
       const body = {
         client_name: recNombre.trim(),
-        phone: recTel.trim() || null,
+        phone: telRec,
         bid: recBid,
         // Sent verbatim — matched against the servicios catalog server-side
         // by exact string. Never transform/abbreviate/retype this value,
@@ -468,15 +489,16 @@ export default function AdminScreen({ onLogout, catalogo }) {
       );
     }
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }}
+      <ScrollView ref={recScrollRef} style={{ flex: 1, backgroundColor: COLORS.bg }}
         contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
         <Text style={s.secLbl}>TELÉFONO (OPCIONAL)</Text>
-        <View style={{ position: 'relative', marginBottom: 14 }}>
-          <TextInput style={s.input} value={recTel}
-            onChangeText={buscarTelRecepcion}
-            placeholder="+56 9 1234 5678" placeholderTextColor={COLORS.text3}
-            keyboardType="phone-pad" />
+        <View style={{ position: 'relative', marginBottom: 14 }} onLayout={(e) => { yRecTelRef.current = e.nativeEvent.layout.y; }}>
+          <CampoTelefono valor={recTel}
+            onChangeDigitos={buscarTelRecepcion}
+            onFocus={() => { campoActivo.current = 'rec'; }}
+            onBlur={() => { campoActivo.current = null; }}
+            style={s.input} />
           {recBuscando && (
             <ActivityIndicator size="small" color={COLORS.gold}
               style={{ position: 'absolute', right: 14, top: 14 }} />
@@ -622,12 +644,26 @@ export default function AdminScreen({ onLogout, catalogo }) {
       if (pre) setCobroEleccion({ tipo: 'presencia', presencia_id: pre });
     } catch { /* without the list the sale goes without a presence choice: the server applies its own rule */ }
   };
-  const verificarManualCobro = async () => {
+  // Auto-preview when the 8th digit arrives: LOOKS only (no presence is written). Shows first name and last 4, or why not.
+  const vistaPreviaManual = async (digitos) => {
     setCobroManualPrev(null);
+    const telefono = telefonoCompleto(digitos);
+    if (!telefono) return;
     try {
-      const j = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono: cobroManualTel }) }).then((r) => r.json());
+      const j = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono }) }).then((r) => r.json());
       if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
-      const c = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono: cobroManualTel, confirmar: true }) }).then((r) => r.json());
+      setCobroManualPrev('¿Es ' + j.nombre + ' · ••••' + j.ultimos4 + '? Toca Verificar para registrar la llegada.');
+    } catch { setCobroManualPrev('Sin conexión. Intenta de nuevo.'); }
+  };
+  // "Verificar" (the fallback and the explicit step): the preview, then the audited arrival. digitos: the 8 digits typed.
+  const verificarManualCobro = async (digitos = cobroManualTel) => {
+    setCobroManualPrev(null);
+    const telefono = telefonoCompleto(digitos);
+    if (!telefono) { setCobroManualPrev('Faltan dígitos: el número tiene 8 después de +56 9.'); return; }
+    try {
+      const j = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono }) }).then((r) => r.json());
+      if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
+      const c = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono, confirmar: true }) }).then((r) => r.json());
       if (!c.ok) { setCobroManualPrev('No se registró la llegada: ' + (c.error || '')); return; }
       setCobroEleccion({ tipo: 'manual', presencia_id: c.presencia_id });
       setCobroManualPrev('Llegada registrada (auditada): ' + c.nombre + ' · ••••' + c.ultimos4);
@@ -775,9 +811,14 @@ export default function AdminScreen({ onLogout, catalogo }) {
           <Text style={{ color: COLORS.text2 }}>Cliente sin escanear: entrar su teléfono</Text>
         </TouchableOpacity>
         {!!cobroEleccion && cobroEleccion.tipo === 'manual_pendiente' && (
-          <View style={{ marginTop: 4 }}>
-            <TextInput value={cobroManualTel} onChangeText={setCobroManualTel} keyboardType="phone-pad" placeholder="Teléfono" placeholderTextColor={COLORS.text3} style={campo} />
-            <TouchableOpacity onPress={verificarManualCobro} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+          <View style={{ marginTop: 4 }} onLayout={(e) => { yManualRef.current = e.nativeEvent.layout.y; }}>
+            <CampoTelefono valor={cobroManualTel}
+              onChangeDigitos={setCobroManualTel}
+              onCompleto={(d) => vistaPreviaManual(d)}   // auto-preview when the 8th digit arrives: looks only, writes nothing
+              onFocus={() => { campoActivo.current = 'cobro'; }}
+              onBlur={() => { campoActivo.current = null; }}
+              style={campo} />
+            <TouchableOpacity onPress={() => verificarManualCobro(cobroManualTel)} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
               <Text style={{ color: COLORS.gold, fontWeight: '600' }}>Verificar</Text>
             </TouchableOpacity>
             {!!cobroManualPrev && <Text style={{ fontSize: 13, color: COLORS.text2, marginTop: 4 }}>{cobroManualPrev}</Text>}
@@ -807,7 +848,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     return (
       <Modal visible transparent animationType="slide" onRequestClose={cerrarCobro}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.6)', justifyContent: 'flex-end' }}>
-          <ScrollView style={{ maxHeight: '90%' }} contentContainerStyle={{ backgroundColor: COLORS.s1, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 }}>
+          <ScrollView ref={sheetRef} keyboardShouldPersistTaps="handled" style={{ maxHeight: '90%' }} contentContainerStyle={{ backgroundColor: COLORS.s1, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 }}>
             <Text style={s.secLbl}>COBRAR SERVICIO · {cobro.barbero ? cobro.barbero.nombre : ''}</Text>
             <Text style={{ fontSize: 18, color: COLORS.text, fontWeight: '600' }}>{entry.client_name || 'Cliente'}</Text>
             <Text style={{ fontSize: 14, color: COLORS.text2, marginTop: 2, marginBottom: 14 }}>{entry.service}</Text>

@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '../constants';
+import { cabeceraDispositivoActual } from './deviceId';
 
 const TIMEOUT_MS = 10000;
 
@@ -25,6 +26,7 @@ async function apiFetch(path, options = {}) {
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(await cabeceraDispositivoActual()),
         ...options.headers,
       },
     });
@@ -58,6 +60,7 @@ export async function fetchAutenticado(path, options = {}) {
     headers: {
       ...(options.headers || {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(await cabeceraDispositivoActual()),
     },
   });
 }

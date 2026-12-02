@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { API_URL, COLORS } from '../constants';
+import { cabeceraDispositivoActual } from '../services/deviceId';
 
 export default function SetupPinScreen({ perfil, loginPin, onDone }) {
   const [newPin,     setNewPin]     = useState('');
@@ -30,6 +31,7 @@ export default function SetupPinScreen({ perfil, loginPin, onDone }) {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
+          ...(await cabeceraDispositivoActual()),
         },
         body: JSON.stringify({
           current_pin:  loginPin,
