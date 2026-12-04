@@ -14,7 +14,7 @@ import { api, fetchAutenticado } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
-import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA } from '../services/presenciaLogica';
+import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta } from '../services/presenciaLogica';
 import LoyaltyQrScreen from './LoyaltyQrScreen';
 const { width } = Dimensions.get('window');
 
@@ -263,13 +263,13 @@ export default function AdminScreen({ onLogout, catalogo }) {
     if (!recSvcNom) { Alert.alert('Elige un servicio'); return; }
     const telRec = telefonoCompleto(recTel);   // a partial number is never sent
     if (forzar !== true && telRec) {
-      let abierta = false;
+      let aviso = null;
       try {
         const j = await fetchAutenticado('/queue/control/abierta-hoy?phone=' + encodeURIComponent(telRec)).then(r => r.json());
-        abierta = !!(j && j.ok && j.abierta);
-      } catch (e) { abierta = false; }
-      if (abierta) {
-        Alert.alert(TEXTO_ENTRADA_ABIERTA, '', [
+        if (j && j.ok && j.abierta) aviso = j;
+      } catch (e) { aviso = null; }
+      if (aviso) {
+        Alert.alert(TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta(aviso.nombre, aviso.barbero), [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Continuar', onPress: () => registrarRecepcion(true) },
         ]);
@@ -311,7 +311,6 @@ export default function AdminScreen({ onLogout, catalogo }) {
       });
       setRecTel(''); setRecNombre(''); setRecBid(null); setRecSvcNom(null); setRecBebida('');
       setRecUltimaVisita(null);
-      setTimeout(() => setRecResultado(null), 2500);
     } catch (e) {
       Alert.alert('Error de conexión', e.message || '');
     }
@@ -476,7 +475,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
         titulo = 'En cola';
         detalle = 'Posición #' + r.queuePosition + ', esperando a ' + (r.resolvedBarberName || '') + ' · ~' + r.esperaMin + ' min';
       }
-      if (r.presenciaHoy) detalle = (detalle || '') + '\n' + textoLlegadaRecepcion(true);
+      // The confirmation stays until the staff taps OK (no timer). The loyalty line is its own block, so it is read.
+      const lineaLealtad = r.presenciaHoy ? textoLlegadaRecepcion(true) : '';
       return (
         <View style={s.center}>
           <Text style={{ fontSize: 48, marginBottom: 12 }}>OK</Text>
@@ -486,6 +486,15 @@ export default function AdminScreen({ onLogout, catalogo }) {
           <Text style={{ fontSize: 14, color: COLORS.text3, marginTop: 6, textAlign: 'center', paddingHorizontal: 24 }}>
             {detalle}
           </Text>
+          {!!lineaLealtad && (
+            <View accessibilityRole="text" style={{ marginTop: 16, marginHorizontal: 24, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: COLORS.gold, backgroundColor: 'rgba(201,168,76,.12)' }}>
+              <Text style={{ fontSize: 16, color: COLORS.gold, fontWeight: '600', textAlign: 'center' }}>{lineaLealtad}</Text>
+            </View>
+          )}
+          <TouchableOpacity onPress={() => setRecResultado(null)} accessibilityRole="button"
+            style={{ marginTop: 22, minHeight: 48, paddingHorizontal: 32, justifyContent: 'center', borderRadius: 12, backgroundColor: COLORS.gold }}>
+            <Text style={{ color: COLORS.bg, fontWeight: '700', fontSize: 16 }}>OK</Text>
+          </TouchableOpacity>
         </View>
       );
     }

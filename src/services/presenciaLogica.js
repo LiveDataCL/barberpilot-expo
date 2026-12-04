@@ -54,6 +54,13 @@ const TITULO_CONFLICTO = 'La llegada no coincide con el cliente de la silla';
 // Recepción warning: the customer already has an open queue row today. Warn only; the staff may continue.
 const TEXTO_ENTRADA_ABIERTA = 'Este cliente ya tiene una entrada abierta hoy';
 
+// The warning's body: where the customer already is, and the question. Without a name or barber, it stays generic.
+function textoAvisoEntradaAbierta(nombre, barbero) {
+  const quien = nombre || 'Este cliente';
+  const donde = barbero ? ' con ' + barbero : '';
+  return quien + ' ya está en la fila' + donde + '. ¿Registrar otra entrada de todas formas?';
+}
+
 // The result line of a closing, for both paths (normal and mismatch). One function so the two cannot drift again.
 function textoCobroRegistrado(resumen, loyaltyTxt) {
   return (resumen.textoMonto || '') + ' · barbero ' + (resumen.textoBarbero || '') + '. La silla queda libre.' + (loyaltyTxt ? '\n' + loyaltyTxt : '');
@@ -101,6 +108,7 @@ export {
   textoCobroRegistrado,
   TITULO_CONFLICTO,
   TEXTO_ENTRADA_ABIERTA,
+  textoAvisoEntradaAbierta,
 };
 
 // Message for a QR that cannot be shown (the screen never shows an older code instead).

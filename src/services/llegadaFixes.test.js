@@ -78,3 +78,21 @@ test('one result message for both paths: with the barber amount, and the loyalty
 test('Recepción warning text is exact', () => {
   assert.equal(L.TEXTO_ENTRADA_ABIERTA, 'Este cliente ya tiene una entrada abierta hoy');
 });
+
+import { readFileSync } from 'node:fs';
+
+test('the duplicate warning names the customer and the barber, and asks the question', () => {
+  assert.equal(L.textoAvisoEntradaAbierta('QA', 'Didian'), 'QA ya está en la fila con Didian. ¿Registrar otra entrada de todas formas?');
+});
+
+test('the duplicate warning stays generic when the server sends no name or barber', () => {
+  assert.equal(L.textoAvisoEntradaAbierta(null, null), 'Este cliente ya está en la fila. ¿Registrar otra entrada de todas formas?');
+});
+
+// Static guard (node cannot render React Native): the Recepción confirmation has no timer that clears it, and it has an OK button.
+test('the Recepción confirmation stays until OK: no timer clears it, and an OK button clears it', () => {
+  const src = readFileSync(new URL('../screens/AdminScreen.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /setTimeout\(\(\) => setRecResultado\(null\)/, 'no auto-dismiss timer');
+  assert.match(src, /onPress=\{\(\) => setRecResultado\(null\)\}/, 'the OK button clears the confirmation');
+  assert.match(src, /lineaLealtad/, 'the loyalty line is its own block');
+});
