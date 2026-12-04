@@ -233,7 +233,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
     recLookupTimer.current = setTimeout(async () => {
       setRecBuscando(true);
       try {
-        const r = await fetch(`${API_URL}/clientes/lookup?phone=${encodeURIComponent(completo)}`).then(x => x.json());
+        // With the staff session the server answers the customer's name and visits; without it, only that the phone is known.
+        const r = await fetchAutenticado(`/clientes/lookup?phone=${encodeURIComponent(completo)}`).then(x => x.json());
         if (r.ok && r.found && r.cliente) {
           setRecNombre(r.cliente.nombre || '');
           // ultima_visita here comes from cliente.ultima_visita (a raw
