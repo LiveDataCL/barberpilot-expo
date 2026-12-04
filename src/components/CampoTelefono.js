@@ -22,6 +22,11 @@ export default function CampoTelefono({ valor, onChangeDigitos, onCompleto, onFo
         value={actual}
         onChangeText={cambiar}
         keyboardType="number-pad"
+        inputMode="numeric"
+        autoCorrect={false}
+        autoComplete="off"
+        importantForAutofill="no"
+        textContentType="none"
         maxLength={24}
         onFocus={onFocus}
         onBlur={onBlur}

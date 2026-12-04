@@ -43,3 +43,15 @@ test('the number sent is +569 followed by the 8 digits, and never a partial numb
   assert.equal(telefonoCompleto('1234567'), null);
   assert.equal(telefonoCompleto(''), null);
 });
+
+// Static guard (node cannot render React Native): the phone field is numeric only and never offers the autofill bar.
+import { readFileSync } from 'node:fs';
+test('the phone field: numeric keyboard only, no autofill, no symbols keyboard (static guard on the component)', () => {
+  const src = readFileSync(new URL('../components/CampoTelefono.js', import.meta.url), 'utf8');
+  assert.match(src, /keyboardType="number-pad"/);
+  assert.match(src, /inputMode="numeric"/);
+  assert.match(src, /autoComplete="off"/);
+  assert.match(src, /importantForAutofill="no"/);
+  assert.match(src, /textContentType="none"/);
+  assert.doesNotMatch(src, /phone-pad/);
+});
