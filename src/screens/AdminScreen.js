@@ -14,7 +14,7 @@ import { api, fetchAutenticado } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
-import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta } from '../services/presenciaLogica';
+import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta, debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL } from '../services/presenciaLogica';
 import LoyaltyQrScreen from './LoyaltyQrScreen';
 const { width } = Dimensions.get('window');
 
@@ -642,9 +642,10 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const [cobroEleccion, setCobroEleccion] = useState(null);     // { tipo: 'presencia'|'manual'|'sin', presencia_id? } | null
   const [cobroManualTel, setCobroManualTel] = useState('');
   const [cobroManualPrev, setCobroManualPrev] = useState(null);
+  const [cobroManualVista, setCobroManualVista] = useState(null);   // { telefono, nombre, ultimos4 } of the last preview
   // Presences of today for the sale. Pre-selected only when the queue customer is the presence's customer (identity).
   const cargarPresentesCobro = async (entry) => {
-    setCobroPresentes(null); setCobroEleccion(null); setCobroManualPrev(null); setCobroManualTel('');
+    setCobroPresentes(null); setCobroEleccion(null); setCobroManualPrev(null); setCobroManualVista(null); setCobroManualTel('');
     try {
       const j = await fetchAutenticado('/api/v2/loyalty/presentes-hoy').then((r) => r.json());
       if (!j || !j.ok || !j.activo) return;
@@ -654,30 +655,41 @@ export default function AdminScreen({ onLogout, catalogo }) {
       if (pre) setCobroEleccion({ tipo: 'presencia', presencia_id: pre });
     } catch { /* without the list the sale goes without a presence choice: the server applies its own rule */ }
   };
-  // Auto-preview when the 8th digit arrives: LOOKS only (no presence is written). Shows first name and last 4, or why not.
+  // One preview request: the customer's first name and last 4 (writes nothing). Returns the answer, or { ok:false, error }.
+  const pedirVista = async (telefono) => {
+    try {
+      return await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono }) }).then((r) => r.json());
+    } catch { return { ok: false, error: 'red' }; }
+  };
+  // Auto-preview when the 8th digit arrives: LOOKS only (no presence is written). Shown above the big number.
   const vistaPreviaManual = async (digitos) => {
-    setCobroManualPrev(null);
+    setCobroManualPrev(null); setCobroManualVista(null);
     const telefono = telefonoCompleto(digitos);
     if (!telefono) return;
-    try {
-      const j = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono }) }).then((r) => r.json());
-      if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
-      setCobroManualPrev('¿Es ' + j.nombre + ' · ••••' + j.ultimos4 + '? Toca Verificar para registrar la llegada.');
-    } catch { setCobroManualPrev('Sin conexión. Intenta de nuevo.'); }
+    const j = await pedirVista(telefono);
+    if (j.error === 'red') { setCobroManualPrev('Sin conexión. Intenta de nuevo.'); return; }
+    if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
+    setCobroManualVista({ telefono, nombre: j.nombre, ultimos4: j.ultimos4 });
+    setCobroManualPrev('¿Es ' + j.nombre + ' · ••••' + j.ultimos4 + '? Toca Verificar para registrar la llegada.');
   };
-  // "Verificar" (the fallback and the explicit step): the preview, then the audited arrival. digitos: the 8 digits typed.
+  // "Verificar" (explicit step): the preview, then the audited arrival (manual_staff).
   const verificarManualCobro = async (digitos = cobroManualTel) => {
     setCobroManualPrev(null);
     const telefono = telefonoCompleto(digitos);
     if (!telefono) { setCobroManualPrev('Faltan dígitos: el número tiene 8 después de +56 9.'); return; }
+    const j = await pedirVista(telefono);
+    if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
+    const c = await registrarLlegadaManual(telefono);
+    if (!c) { setCobroManualPrev('No se registró la llegada.'); return; }
+    setCobroEleccion({ tipo: 'manual', presencia_id: c.presencia_id });
+    setCobroManualPrev('Llegada registrada (auditada): ' + c.nombre + ' · ••••' + c.ultimos4);
+  };
+  // The same audited manual fallback as Verificar: registers the arrival and returns the answer, or null.
+  const registrarLlegadaManual = async (telefono) => {
     try {
-      const j = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono }) }).then((r) => r.json());
-      if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
       const c = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono, confirmar: true }) }).then((r) => r.json());
-      if (!c.ok) { setCobroManualPrev('No se registró la llegada: ' + (c.error || '')); return; }
-      setCobroEleccion({ tipo: 'manual', presencia_id: c.presencia_id });
-      setCobroManualPrev('Llegada registrada (auditada): ' + c.nombre + ' · ••••' + c.ultimos4);
-    } catch { setCobroManualPrev('Sin conexión. Intenta de nuevo.'); }
+      return c && c.ok ? c : null;
+    } catch { return null; }
   };
 
   const abrirCobro = (barbero, entry) => {
@@ -758,7 +770,9 @@ export default function AdminScreen({ onLogout, catalogo }) {
       </Modal>
     );
   };
-  const confirmarCobro = async () => {
+  // Confirm: one place for the closing. A phone typed but not registered is never dropped silently: the staff is asked first
+  // ("Sí" registers the arrival with the stamp, "Cobrar sin sello" closes without it). opciones: { decidido, eleccion, noRegistrada }.
+  const confirmarCobro = async (opciones = {}) => {
     if (!cobro || cobroBusy) return;                 // a second tap while the first is in flight does nothing
     const { barbero, entry } = cobro;
     if (!barbero || !barbero.bid) { setCobroMsg({ texto: 'No encuentro al barbero de este servicio. Revisa la silla.' }); return; }
@@ -766,9 +780,29 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const propina = propinaCalculada(cobroPropinaModo, precioDelServicio(catalogo, entry.service) || 0, cobroOtro);
     const est = estadoCobro({ catalogo, servicio: entry.service, pago: cobroPago, propina, busy: false });
     if (!est.puedeConfirmar) { setCobroMsg({ texto: est.motivo }); return; }
+    const tecleado = telefonoCompleto(cobroManualTel);
+    const tipoActual = cobroEleccion ? cobroEleccion.tipo : null;
+    if (!opciones.decidido && debeOfrecerRegistroManual(tecleado, tipoActual)) {
+      let vista = cobroManualVista && cobroManualVista.telefono === tecleado ? cobroManualVista : null;
+      if (!vista) { const j = await pedirVista(tecleado); if (j.ok) vista = { telefono: tecleado, nombre: j.nombre, ultimos4: j.ultimos4 }; }
+      if (vista) {
+        Alert.alert('Llegada sin registrar', textoPreguntaRegistroManual(vista.nombre, vista.ultimos4), [
+          { text: 'Sí', onPress: async () => {
+              const c = await registrarLlegadaManual(tecleado);
+              if (!c) { setCobroManualPrev('No se registró la llegada.'); return; }
+              confirmarCobro({ decidido: true, eleccion: { tipo: 'manual', presencia_id: c.presencia_id }, noRegistrada: false });
+            } },
+          { text: 'Cobrar sin sello', onPress: () => confirmarCobro({ decidido: true, eleccion: { tipo: 'sin' }, noRegistrada: true }) },
+        ]);
+        return;
+      }
+    }
+    const eleccionUsada = opciones.decidido ? opciones.eleccion : cobroEleccion;
+    // a phone typed and not registered as an arrival: the result says so (unless the sale stamped anyway, by a presence)
+    const noRegistrada = opciones.decidido ? !!opciones.noRegistrada : (!!tecleado && tipoActual !== 'manual');
     setCobroBusy(true); setCobroMsg(null);
     const base = { queue_id: entry.id, bid: barbero.bid, pago: cobroPago, propina };
-    const res = await enviarCobro(fetchAutenticado, cuerpoConLealtad(base, cobroEleccion));
+    const res = await enviarCobro(fetchAutenticado, cuerpoConLealtad(base, eleccionUsada));
     setCobroBusy(false);
     if (res.estado === 'conflicto_lealtad') {
       Alert.alert(TITULO_CONFLICTO, res.payload.detalle || '', [
@@ -779,7 +813,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
     }
     if (res.estado === 'ok') {
       setCobro(null);
-      const txt = textoLealtadCobro(res.data && res.data.loyalty);
+      const lealtad = res.data && res.data.loyalty;
+      const txt = noRegistrada && !(lealtad && lealtad.resultado === 'sello') ? TEXTO_SIN_SELLO_MANUAL : textoLealtadCobro(lealtad);
       Alert.alert('Cobro registrado', textoCobroRegistrado(est.resumen, txt));
     } else {
       setCobroMsg({ texto: res.mensaje });
@@ -822,7 +857,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         </TouchableOpacity>
         {!!cobroEleccion && cobroEleccion.tipo === 'manual_pendiente' && (
           <View style={{ marginTop: 4 }} onLayout={(e) => { yManualRef.current = e.nativeEvent.layout.y; }}>
-            <CampoTelefono valor={cobroManualTel}
+            <CampoTelefono valor={cobroManualTel} aviso={cobroManualPrev}
               onChangeDigitos={setCobroManualTel}
               onCompleto={(d) => vistaPreviaManual(d)}   // auto-preview when the 8th digit arrives: looks only, writes nothing
               onFocus={() => { campoActivo.current = 'cobro'; }}
@@ -831,7 +866,6 @@ export default function AdminScreen({ onLogout, catalogo }) {
             <TouchableOpacity onPress={() => verificarManualCobro(cobroManualTel)} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
               <Text style={{ color: COLORS.gold, fontWeight: '600' }}>Verificar</Text>
             </TouchableOpacity>
-            {!!cobroManualPrev && <Text style={{ fontSize: 13, color: COLORS.text2, marginTop: 4 }}>{cobroManualPrev}</Text>}
           </View>
         )}
       </View>
@@ -901,7 +935,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
             {est.motivo && est.resumen && <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 10 }}>{est.motivo}</Text>}
             {cobroMsg && <Text style={{ fontSize: 14, color: COLORS.red, marginTop: 12 }}>{cobroMsg.texto}</Text>}
 
-            <TouchableOpacity disabled={!est.puedeConfirmar || cobroBusy} onPress={confirmarCobro}
+            <TouchableOpacity disabled={!est.puedeConfirmar || cobroBusy} onPress={() => confirmarCobro()}
               style={{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center',
                 opacity: (!est.puedeConfirmar || cobroBusy) ? 0.5 : 1 }}>
               {cobroBusy

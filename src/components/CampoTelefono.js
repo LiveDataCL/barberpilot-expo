@@ -5,7 +5,7 @@ import React from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { digitosDeEntrada, formatearTelefonoLive } from '../services/telefonoInput';
 
-export default function CampoTelefono({ valor, onChangeDigitos, onCompleto, onFocus, onBlur, style, placeholder, accessibilityLabel }) {
+export default function CampoTelefono({ valor, onChangeDigitos, onCompleto, onFocus, onBlur, style, placeholder, accessibilityLabel, aviso }) {
   const actual = digitosDeEntrada(valor);
   const cambiar = (raw) => {
     const nuevo = digitosDeEntrada(raw);
@@ -14,6 +14,7 @@ export default function CampoTelefono({ valor, onChangeDigitos, onCompleto, onFo
   };
   return (
     <View>
+      {!!aviso && <Text accessibilityRole="text" style={{ fontSize: 15, color: '#c9a84c', fontWeight: '600', textAlign: 'center', marginBottom: 6 }}>{aviso}</Text>}
       <Text accessibilityLabel={'Número: ' + formatearTelefonoLive(actual)}
         style={{ fontSize: 28, fontWeight: '700', letterSpacing: 1, color: '#f0ebe0', textAlign: 'center', marginBottom: 8 }}>
         {formatearTelefonoLive(actual)}

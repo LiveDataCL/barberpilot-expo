@@ -120,3 +120,15 @@ export function mensajeQr(status, j) {
   if (status === 503) return 'El QR no está configurado en el servidor.';
   return 'No se pudo generar el QR.';
 }
+
+// Cobrar: a phone typed but not registered as an arrival. Asks before closing (never a silent drop). Pure.
+// tipoEleccion: the choice the staff already made ('manual' = the arrival is registered; anything else = not registered).
+function debeOfrecerRegistroManual(telefonoCompleto, tipoEleccion) {
+  return !!telefonoCompleto && tipoEleccion !== 'manual';
+}
+function textoPreguntaRegistroManual(nombre, ultimos4) {
+  return '¿Registrar la llegada de ' + (nombre || 'este cliente') + (ultimos4 ? ' ••••' + ultimos4 : '') + ' y sumar el sello?';
+}
+// The result text when a phone was typed and the arrival was not registered (the sale closed without the manual stamp).
+const TEXTO_SIN_SELLO_MANUAL = 'Fidelidad: sin sello: no se registró la llegada manual';
+export { debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL };

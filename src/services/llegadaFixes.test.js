@@ -96,3 +96,25 @@ test('the Recepción confirmation stays until OK: no timer clears it, and an OK 
   assert.match(src, /onPress=\{\(\) => setRecResultado\(null\)\}/, 'the OK button clears the confirmation');
   assert.match(src, /lineaLealtad/, 'the loyalty line is its own block');
 });
+
+// Cobrar: a typed phone that is not registered as an arrival is asked about before the sale closes.
+test('the unregistered-phone question is asked only when a complete phone was typed and the arrival is not registered', () => {
+  assert.equal(L.debeOfrecerRegistroManual('+56988881030', null), true, 'typed, nothing chosen: ask');
+  assert.equal(L.debeOfrecerRegistroManual('+56988881030', 'sin'), true, 'typed, "sin sello" chosen: still ask');
+  assert.equal(L.debeOfrecerRegistroManual('+56988881030', 'presencia'), true, 'typed, another presence chosen: ask');
+  assert.equal(L.debeOfrecerRegistroManual('+56988881030', 'manual'), false, 'the arrival is registered: nothing to ask');
+  assert.equal(L.debeOfrecerRegistroManual(null, null), false, 'no phone typed: nothing to ask');
+});
+test('the question text and the "no arrival registered" result text are exact', () => {
+  assert.equal(L.textoPreguntaRegistroManual('Ana', '1030'), '¿Registrar la llegada de Ana ••••1030 y sumar el sello?');
+  assert.equal(L.TEXTO_SIN_SELLO_MANUAL, 'Fidelidad: sin sello: no se registró la llegada manual');
+});
+test('static guards: the confirm asks before closing, the preview sits above the big number, the Alert offers both answers', () => {
+  const screen = readFileSync(new URL('../screens/AdminScreen.js', import.meta.url), 'utf8');
+  const campo = readFileSync(new URL('../components/CampoTelefono.js', import.meta.url), 'utf8');
+  assert.match(screen, /debeOfrecerRegistroManual\(tecleado, tipoActual\)/, 'confirm checks the typed phone');
+  assert.match(screen, /text: 'Cobrar sin sello'/, 'the second answer closes without the stamp');
+  assert.match(screen, /onPress=\{\(\) => confirmarCobro\(\)\}/, 'the confirm button passes no event as options');
+  assert.match(screen, /aviso=\{cobroManualPrev\}/, 'the preview is passed to the phone field');
+  assert.ok(campo.indexOf('{!!aviso &&') < campo.indexOf("formatearTelefonoLive(actual)}\n      </Text>") || campo.indexOf('{!!aviso &&') < campo.indexOf('{formatearTelefonoLive(actual)}'), 'the preview is rendered above the big number');
+});
