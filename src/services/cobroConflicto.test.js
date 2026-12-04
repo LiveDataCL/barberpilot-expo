@@ -68,3 +68,13 @@ test('QR message: an expired session, a disabled card and a missing configuratio
   assert.match(mensajeQr(503, {}), /no está configurado/);
   assert.match(mensajeQr(500, {}), /No se pudo generar/);
 });
+
+// The claim on the queue row (server): another closing of the same entry is in progress. The cashier must see a clear,
+// retryable message, and no sale is recorded (the App does not mark the service as charged).
+test('cierre_en_curso: a clear, retryable message; the service is not marked as charged', async () => {
+  const r = await enviarCobro(fakeFetch(409, { ok: false, error: 'cierre_en_curso' }), { queue_id: 7, bid: 'b1', pago: 'efectivo', propina: 0 });
+  assert.equal(r.estado, 'en_curso');
+  assert.match(r.mensaje, /Espera un momento/, 'the text tells the cashier to wait and check the chair (retry)');
+  assert.notEqual(r.estado, 'ok');
+  assert.notEqual(r.estado, 'ya_cobrado', 'it is not reported as already charged');
+});
