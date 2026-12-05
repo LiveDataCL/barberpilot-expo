@@ -10,10 +10,12 @@ function presenciaPreseleccionada(presentes, clienteIdCola) {
 }
 
 // Body for POST /api/v2/sillas/cobrar with the loyalty choice.
-//   eleccion: { tipo: 'presencia' | 'manual', presencia_id } | { tipo: 'sin' } | null (no choice made)
+//   eleccion: { tipo: 'presencia' | 'manual', presencia_id } | { tipo: 'sin' } | { tipo: 'telefono', telefono } | null (no choice made)
 function cuerpoConLealtad(base, eleccion) {
   if (!eleccion) return { ...base };
   if (eleccion.tipo === 'sin') return { ...base, loyalty_sin_sello: true };
+  // A typed phone of a member who may already have stamped: the server decides (mismatch dialog, or the day cap). Never a silent 'sin'.
+  if (eleccion.tipo === 'telefono') return eleccion.telefono ? { ...base, loyalty_manual_phone: eleccion.telefono } : { ...base };
   if (eleccion.tipo === 'presencia' || eleccion.tipo === 'manual') {
     const id = Number(eleccion.presencia_id);
     if (!Number.isInteger(id) || id <= 0) return { ...base };

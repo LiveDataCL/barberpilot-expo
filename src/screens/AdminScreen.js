@@ -680,7 +680,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const j = await pedirVista(telefono);
     if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
     const c = await registrarLlegadaManual(telefono);
-    if (c && c.error === 'ya_sello_hoy') { setCobroManualVista({ telefono, nombre: c.nombre, ultimos4: c.ultimos4, yaSello: true }); setCobroManualPrev(textoYaSelloHoy(c.nombre)); setCobroEleccion({ tipo: 'sin' }); return; }
+    if (c && c.error === 'ya_sello_hoy') { setCobroManualVista({ telefono, nombre: c.nombre, ultimos4: c.ultimos4, yaSello: true }); setCobroManualPrev(textoYaSelloHoy(c.nombre)); setCobroEleccion({ tipo: 'telefono', telefono }); return; }
     if (!c || !c.ok) { setCobroManualPrev('No se registró la llegada.'); return; }
     setCobroEleccion({ tipo: 'manual', presencia_id: c.presencia_id });
     setCobroManualPrev('Llegada registrada (auditada): ' + c.nombre + ' · ••••' + c.ultimos4);
@@ -786,12 +786,12 @@ export default function AdminScreen({ onLogout, catalogo }) {
     if (!opciones.decidido && debeOfrecerRegistroManual(tecleado, tipoActual)) {
       let vista = cobroManualVista && cobroManualVista.telefono === tecleado ? cobroManualVista : null;
       if (!vista) { const j = await pedirVista(tecleado); if (j.ok) vista = { telefono: tecleado, nombre: j.nombre, ultimos4: j.ultimos4, yaSello: !!j.ya_sello_hoy }; }
-      if (vista && vista.yaSello) { confirmarCobro({ decidido: true, eleccion: { tipo: 'sin' }, noRegistrada: false, yaSelloNombre: vista.nombre }); return; }
+      if (vista && vista.yaSello) { confirmarCobro({ decidido: true, eleccion: { tipo: 'telefono', telefono: tecleado }, noRegistrada: false, yaSelloNombre: vista.nombre }); return; }
       if (vista) {
         Alert.alert('Llegada sin registrar', textoPreguntaRegistroManual(vista.nombre, vista.ultimos4), [
           { text: 'Sí', onPress: async () => {
               const c = await registrarLlegadaManual(tecleado);
-              if (c && c.error === 'ya_sello_hoy') { confirmarCobro({ decidido: true, eleccion: { tipo: 'sin' }, noRegistrada: false, yaSelloNombre: c.nombre }); return; }
+              if (c && c.error === 'ya_sello_hoy') { confirmarCobro({ decidido: true, eleccion: { tipo: 'telefono', telefono: tecleado }, noRegistrada: false, yaSelloNombre: c.nombre }); return; }
               if (!c || !c.ok) { setCobroManualPrev('No se registró la llegada.'); return; }
               confirmarCobro({ decidido: true, eleccion: { tipo: 'manual', presencia_id: c.presencia_id }, noRegistrada: false });
             } },

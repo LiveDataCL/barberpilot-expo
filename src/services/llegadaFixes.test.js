@@ -168,3 +168,22 @@ test('resend: "No sumar" keeps the choice of the closing (no stamp) and never in
     { ...base, loyalty_sin_sello: true, loyalty_mismatch_choice: 'ninguno' });
   assert.deepEqual(L.cuerpoReenvioConEleccion(base, null, 'cola'), { ...base, loyalty_mismatch_choice: 'cola' });
 });
+
+// Defect 2 (owner retest 2026-12-05): a typed phone of a member who may already have stamped today must reach the server as
+// loyalty_manual_phone, so the server decides (mismatch dialog or the day cap). A silent 'sin' drops the queue customer's stamp.
+test('capped typed phone: the closing carries loyalty_manual_phone (never a silent "sin")', () => {
+  const base = { queue_id: 358, bid: 'b1', pago: 'efectivo', propina: 0 };
+  assert.deepEqual(L.cuerpoConLealtad(base, { tipo: 'telefono', telefono: '+56988881036' }),
+    { ...base, loyalty_manual_phone: '+56988881036' });
+  assert.deepEqual(L.cuerpoReenvioConEleccion(base, { tipo: 'telefono', telefono: '+56988881036' }, 'cola'),
+    { ...base, loyalty_manual_phone: '+56988881036', loyalty_mismatch_choice: 'cola' });
+  assert.deepEqual(L.cuerpoConLealtad(base, { tipo: 'telefono' }), base, 'no phone, nothing sent');
+});
+
+test('capped typed phone: the three paths (Verificar, Confirmar, "Sí") no longer send the "sin" choice', async () => {
+  const { readFileSync } = await import('node:fs');
+  const screen = readFileSync(new URL('../screens/AdminScreen.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(screen, /tipo: 'sin' \}, noRegistrada: false, yaSelloNombre/, 'Confirmar and "Sí" do not close silently');
+  assert.doesNotMatch(screen, /setCobroEleccion\(\{ tipo: 'sin' \}\); return; \}/, 'Verificar does not set "sin" for a capped phone');
+  assert.equal((screen.match(/tipo: 'telefono', telefono/g) || []).length, 3, 'the three capped paths send the phone');
+});
