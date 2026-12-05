@@ -139,6 +139,32 @@ test('mismatch resend: the choice the closing was sent with is resent (not the s
   const screen = readFileSync(new URL('../screens/AdminScreen.js', import.meta.url), 'utf8');
   assert.match(screen, /onPress: \(\) => reenviarCobroConEleccion\(base, o\.tipo, est, eleccionUsada\)/, 'the mismatch buttons pass the choice of this closing');
   assert.match(screen, /const reenviarCobroConEleccion = async \(base, tipo, est, eleccion\) => \{/, 'the resend takes that choice as a parameter');
-  assert.match(screen, /cuerpoConLealtad\(base, eleccion\), loyalty_mismatch_choice: tipo/, 'and sends it, not cobroEleccion');
-  assert.doesNotMatch(screen, /cuerpoConLealtad\(base, cobroEleccion\), loyalty_mismatch_choice/, 'the stale state is no longer read on resend');
+  assert.match(screen, /cuerpoReenvioConEleccion\(base, eleccion, tipo\)/, 'and sends it through the pure resend function, not cobroEleccion');
+  assert.doesNotMatch(screen, /cobroEleccion, tipo\)|cuerpoConLealtad\(base, cobroEleccion\)/, 'the stale state is no longer read on resend');
+});
+
+// Behavior, not source text: the "Sí" path closes with the arrival's presence; the server answers a mismatch; the staff pick an
+// option; the resent body must carry the arrival's presence id and the picked option (owner retest 2026-12-05, defect 1).
+test('resend after "Sí": the chosen option is sent with the arrival\'s presence id, through the real dialog options', () => {
+  const base = { queue_id: 358, bid: 'b1', pago: 'efectivo', propina: 0 };
+  const eleccionSi = { tipo: 'manual', presencia_id: 22 };   // what confirmarCobro sent on "Sí"
+  const conPresencia = { ok: false, error: 'loyalty_mismatch', opciones: ['cola', 'presencia', 'ninguno'],
+    cola: { nombre: 'Ana', ultimos4: '1040', puede_sumar: true }, presencia: { nombre: 'Beto', ultimos4: '1039' } };
+  const opciones = L.opcionesDeConflicto(conPresencia);
+  const elegida = opciones.find((o) => o.tipo === 'presencia');
+  assert.ok(elegida, 'the arrival option is offered');
+  assert.deepEqual(L.cuerpoReenvioConEleccion(base, eleccionSi, elegida.tipo),
+    { ...base, loyalty_presence_id: 22, loyalty_mismatch_choice: 'presencia' });
+
+  // The queue customer chosen: the same arrival id is still sent, with the 'cola' choice (the server then stamps the queue customer).
+  const elegidaCola = opciones.find((o) => o.tipo === 'cola');
+  assert.deepEqual(L.cuerpoReenvioConEleccion(base, eleccionSi, elegidaCola.tipo),
+    { ...base, loyalty_presence_id: 22, loyalty_mismatch_choice: 'cola' });
+});
+
+test('resend: "No sumar" keeps the choice of the closing (no stamp) and never invents a presence id', () => {
+  const base = { queue_id: 358, bid: 'b1', pago: 'efectivo', propina: 0 };
+  assert.deepEqual(L.cuerpoReenvioConEleccion(base, { tipo: 'sin' }, 'ninguno'),
+    { ...base, loyalty_sin_sello: true, loyalty_mismatch_choice: 'ninguno' });
+  assert.deepEqual(L.cuerpoReenvioConEleccion(base, null, 'cola'), { ...base, loyalty_mismatch_choice: 'cola' });
 });

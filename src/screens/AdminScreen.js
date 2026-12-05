@@ -14,7 +14,7 @@ import { api, fetchAutenticado } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
-import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta, debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL, textoYaSelloHoy } from '../services/presenciaLogica';
+import { presenciaPreseleccionada, cuerpoConLealtad, cuerpoReenvioConEleccion, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta, debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL, textoYaSelloHoy } from '../services/presenciaLogica';
 import LoyaltyQrScreen from './LoyaltyQrScreen';
 const { width } = Dimensions.get('window');
 
@@ -829,7 +829,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
   // so reading it dropped the arrival's presence and the server fell back to the queue customer's day cap.
   const reenviarCobroConEleccion = async (base, tipo, est, eleccion) => {
     setCobroBusy(true);
-    const res = await enviarCobro(fetchAutenticado, { ...cuerpoConLealtad(base, eleccion), loyalty_mismatch_choice: tipo });
+    const res = await enviarCobro(fetchAutenticado, cuerpoReenvioConEleccion(base, eleccion, tipo));
     setCobroBusy(false);
     if (res.estado === 'ok') {
       setCobro(null);

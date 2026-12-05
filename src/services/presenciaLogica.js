@@ -139,3 +139,10 @@ function textoPreguntaRegistroManual(nombre, ultimos4) {
 // The result text when a phone was typed and the arrival was not registered (the sale closed without the manual stamp).
 const TEXTO_SIN_SELLO_MANUAL = 'Fidelidad: sin sello: no se registró la llegada manual';
 export { debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL };
+
+// Body of the resend after a mismatch dialog: the same closing, with the choice the closing was sent with (eleccion, as in
+// cuerpoConLealtad) and the option picked in the dialog (tipo: 'cola' | 'presencia' | 'ninguno'). Pure.
+function cuerpoReenvioConEleccion(base, eleccion, tipo) {
+  return { ...cuerpoConLealtad(base, eleccion), loyalty_mismatch_choice: tipo };
+}
+export { cuerpoReenvioConEleccion };
