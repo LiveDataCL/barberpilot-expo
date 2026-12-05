@@ -809,7 +809,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     setCobroBusy(false);
     if (res.estado === 'conflicto_lealtad') {
       Alert.alert(TITULO_CONFLICTO, res.payload.detalle || '', [
-        ...opcionesDeConflicto(res.payload).map((o) => ({ text: o.texto, onPress: () => reenviarCobroConEleccion(base, o.tipo, est) })),
+        ...opcionesDeConflicto(res.payload).map((o) => ({ text: o.texto, onPress: () => reenviarCobroConEleccion(base, o.tipo, est, eleccionUsada) })),
         { text: 'Cancelar', style: 'cancel' },
       ]);
       return;
@@ -825,9 +825,11 @@ export default function AdminScreen({ onLogout, catalogo }) {
     cargar(true);   // the card updates right after, whatever the answer was
   };
   // the staff's choice in the conflict dialog is sent with the same sale (audited on the server)
-  const reenviarCobroConEleccion = async (base, tipo, est) => {
+  // The choice is the one the closing was sent with (eleccion), never the sheet's state: the state is not set on the "Sí" path,
+  // so reading it dropped the arrival's presence and the server fell back to the queue customer's day cap.
+  const reenviarCobroConEleccion = async (base, tipo, est, eleccion) => {
     setCobroBusy(true);
-    const res = await enviarCobro(fetchAutenticado, { ...cuerpoConLealtad(base, cobroEleccion), loyalty_mismatch_choice: tipo });
+    const res = await enviarCobro(fetchAutenticado, { ...cuerpoConLealtad(base, eleccion), loyalty_mismatch_choice: tipo });
     setCobroBusy(false);
     if (res.estado === 'ok') {
       setCobro(null);

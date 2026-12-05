@@ -133,3 +133,12 @@ test('static guard: the screen handles the day-cap answer in the preview, Verifi
   assert.match(screen, /yaSelloNombre: vista\.nombre/, 'Confirmar closes without asking about a new arrival');
   assert.match(screen, /opciones\.yaSelloNombre \? textoYaSelloHoy/, 'the result shows the day-cap text');
 });
+
+test('mismatch resend: the choice the closing was sent with is resent (not the sheet state, which is empty on the "Sí" path)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const screen = readFileSync(new URL('../screens/AdminScreen.js', import.meta.url), 'utf8');
+  assert.match(screen, /onPress: \(\) => reenviarCobroConEleccion\(base, o\.tipo, est, eleccionUsada\)/, 'the mismatch buttons pass the choice of this closing');
+  assert.match(screen, /const reenviarCobroConEleccion = async \(base, tipo, est, eleccion\) => \{/, 'the resend takes that choice as a parameter');
+  assert.match(screen, /cuerpoConLealtad\(base, eleccion\), loyalty_mismatch_choice: tipo/, 'and sends it, not cobroEleccion');
+  assert.doesNotMatch(screen, /cuerpoConLealtad\(base, cobroEleccion\), loyalty_mismatch_choice/, 'the stale state is no longer read on resend');
+});
