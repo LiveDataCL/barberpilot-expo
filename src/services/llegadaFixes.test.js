@@ -118,3 +118,18 @@ test('static guards: the confirm asks before closing, the preview sits above the
   assert.match(screen, /aviso=\{cobroManualPrev\}/, 'the preview is passed to the phone field');
   assert.ok(campo.indexOf('{!!aviso &&') < campo.indexOf("formatearTelefonoLive(actual)}\n      </Text>") || campo.indexOf('{!!aviso &&') < campo.indexOf('{formatearTelefonoLive(actual)}'), 'the preview is rendered above the big number');
 });
+
+// Day cap: a customer who already stamped today. The text names them; the cobro completes without a stamp.
+test('the day-cap text is exact and the closing outcome shows it (never "no hay llegada")', () => {
+  assert.equal(L.textoYaSelloHoy('Rosa'), 'Fidelidad: Rosa ya recibió su sello hoy (máximo uno por día)');
+  assert.equal(L.textoLealtadCobro({ resultado: 'ya_sello_hoy', nombre: 'Rosa' }), 'Fidelidad: Rosa ya recibió su sello hoy (máximo uno por día)');
+  assert.equal(L.textoLealtadCobro({ resultado: 'ya_sello_hoy' }), 'Fidelidad: este cliente ya recibió su sello hoy (máximo uno por día)');
+  assert.doesNotMatch(L.textoLealtadCobro({ resultado: 'ya_sello_hoy', nombre: 'Rosa' }), /no hay llegada/);
+});
+test('static guard: the screen handles the day-cap answer in the preview, Verificar, the confirm and "Sí"', () => {
+  const screen = readFileSync(new URL('../screens/AdminScreen.js', import.meta.url), 'utf8');
+  assert.match(screen, /j\.ya_sello_hoy/, 'the preview reads the day-cap flag');
+  assert.match(screen, /c\.error === 'ya_sello_hoy'/, 'Verificar and "Sí" treat the 409 as an answer, not a failure');
+  assert.match(screen, /yaSelloNombre: vista\.nombre/, 'Confirmar closes without asking about a new arrival');
+  assert.match(screen, /opciones\.yaSelloNombre \? textoYaSelloHoy/, 'the result shows the day-cap text');
+});

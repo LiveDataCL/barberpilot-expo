@@ -14,7 +14,7 @@ import { api, fetchAutenticado } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
-import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta, debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL } from '../services/presenciaLogica';
+import { presenciaPreseleccionada, cuerpoConLealtad, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta, debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL, textoYaSelloHoy } from '../services/presenciaLogica';
 import LoyaltyQrScreen from './LoyaltyQrScreen';
 const { width } = Dimensions.get('window');
 
@@ -669,8 +669,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const j = await pedirVista(telefono);
     if (j.error === 'red') { setCobroManualPrev('Sin conexión. Intenta de nuevo.'); return; }
     if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
-    setCobroManualVista({ telefono, nombre: j.nombre, ultimos4: j.ultimos4 });
-    setCobroManualPrev('¿Es ' + j.nombre + ' · ••••' + j.ultimos4 + '? Toca Verificar para registrar la llegada.');
+    setCobroManualVista({ telefono, nombre: j.nombre, ultimos4: j.ultimos4, yaSello: !!j.ya_sello_hoy });
+    setCobroManualPrev(j.ya_sello_hoy ? textoYaSelloHoy(j.nombre) : '¿Es ' + j.nombre + ' · ••••' + j.ultimos4 + '? Toca Verificar para registrar la llegada.');
   };
   // "Verificar" (explicit step): the preview, then the audited arrival (manual_staff).
   const verificarManualCobro = async (digitos = cobroManualTel) => {
@@ -680,7 +680,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const j = await pedirVista(telefono);
     if (!j.ok) { setCobroManualPrev('No se pudo verificar: ' + (j.error === 'no_inscrito' ? 'ese teléfono no tiene tarjeta de sellos.' : 'revisa el número.')); return; }
     const c = await registrarLlegadaManual(telefono);
-    if (!c) { setCobroManualPrev('No se registró la llegada.'); return; }
+    if (c && c.error === 'ya_sello_hoy') { setCobroManualVista({ telefono, nombre: c.nombre, ultimos4: c.ultimos4, yaSello: true }); setCobroManualPrev(textoYaSelloHoy(c.nombre)); setCobroEleccion({ tipo: 'sin' }); return; }
+    if (!c || !c.ok) { setCobroManualPrev('No se registró la llegada.'); return; }
     setCobroEleccion({ tipo: 'manual', presencia_id: c.presencia_id });
     setCobroManualPrev('Llegada registrada (auditada): ' + c.nombre + ' · ••••' + c.ultimos4);
   };
@@ -688,7 +689,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const registrarLlegadaManual = async (telefono) => {
     try {
       const c = await fetchAutenticado('/api/v2/loyalty/presencias/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono, confirmar: true }) }).then((r) => r.json());
-      return c && c.ok ? c : null;
+      return c && typeof c === 'object' ? c : null;
     } catch { return null; }
   };
 
@@ -784,12 +785,14 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const tipoActual = cobroEleccion ? cobroEleccion.tipo : null;
     if (!opciones.decidido && debeOfrecerRegistroManual(tecleado, tipoActual)) {
       let vista = cobroManualVista && cobroManualVista.telefono === tecleado ? cobroManualVista : null;
-      if (!vista) { const j = await pedirVista(tecleado); if (j.ok) vista = { telefono: tecleado, nombre: j.nombre, ultimos4: j.ultimos4 }; }
+      if (!vista) { const j = await pedirVista(tecleado); if (j.ok) vista = { telefono: tecleado, nombre: j.nombre, ultimos4: j.ultimos4, yaSello: !!j.ya_sello_hoy }; }
+      if (vista && vista.yaSello) { confirmarCobro({ decidido: true, eleccion: { tipo: 'sin' }, noRegistrada: false, yaSelloNombre: vista.nombre }); return; }
       if (vista) {
         Alert.alert('Llegada sin registrar', textoPreguntaRegistroManual(vista.nombre, vista.ultimos4), [
           { text: 'Sí', onPress: async () => {
               const c = await registrarLlegadaManual(tecleado);
-              if (!c) { setCobroManualPrev('No se registró la llegada.'); return; }
+              if (c && c.error === 'ya_sello_hoy') { confirmarCobro({ decidido: true, eleccion: { tipo: 'sin' }, noRegistrada: false, yaSelloNombre: c.nombre }); return; }
+              if (!c || !c.ok) { setCobroManualPrev('No se registró la llegada.'); return; }
               confirmarCobro({ decidido: true, eleccion: { tipo: 'manual', presencia_id: c.presencia_id }, noRegistrada: false });
             } },
           { text: 'Cobrar sin sello', onPress: () => confirmarCobro({ decidido: true, eleccion: { tipo: 'sin' }, noRegistrada: true }) },
@@ -814,7 +817,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     if (res.estado === 'ok') {
       setCobro(null);
       const lealtad = res.data && res.data.loyalty;
-      const txt = noRegistrada && !(lealtad && lealtad.resultado === 'sello') ? TEXTO_SIN_SELLO_MANUAL : textoLealtadCobro(lealtad);
+      const txt = opciones.yaSelloNombre ? textoYaSelloHoy(opciones.yaSelloNombre) : (noRegistrada && !(lealtad && lealtad.resultado === 'sello') ? TEXTO_SIN_SELLO_MANUAL : textoLealtadCobro(lealtad));
       Alert.alert('Cobro registrado', textoCobroRegistrado(est.resumen, txt));
     } else {
       setCobroMsg({ texto: res.mensaje });

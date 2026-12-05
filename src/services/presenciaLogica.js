@@ -66,12 +66,18 @@ function textoCobroRegistrado(resumen, loyaltyTxt) {
   return (resumen.textoMonto || '') + ' · barbero ' + (resumen.textoBarbero || '') + '. La silla queda libre.' + (loyaltyTxt ? '\n' + loyaltyTxt : '');
 }
 
+// Day cap: the customer already stamped today. Said with the first name; the cobro still completes, without a stamp.
+function textoYaSelloHoy(nombre) {
+  return 'Fidelidad: ' + (nombre || 'este cliente') + ' ya recibió su sello hoy (máximo uno por día)';
+}
+
 // Short text of the loyalty outcome returned with a closing (mirrors the panel's wording).
 function textoLealtadCobro(l) {
   if (!l) return '';
   switch (l.resultado) {
     case 'sello': return 'Fidelidad: sello ' + l.sellos_ciclo + '/' + l.sellos_requeridos + (l.premio_emitido != null ? ' · premio emitido' : '');
-    case 'dia_ya_sellado': return 'Fidelidad: ' + (l.nombre || 'este cliente') + ' ya recibió su sello hoy (máximo uno por día)';
+    case 'dia_ya_sellado': return textoYaSelloHoy(l.nombre);
+    case 'ya_sello_hoy': return textoYaSelloHoy(l.nombre);
     case 'cola_no_puede_sellar': return 'Fidelidad: sin sello, ese cliente no puede recibir sello hoy';
     case 'sin_presencia': return 'Fidelidad: sin sello, no hay llegada registrada de este cliente hoy';
     case 'presencia_usada': return 'Fidelidad: esa llegada ya se usó en otra venta';
@@ -109,6 +115,7 @@ export {
   TITULO_CONFLICTO,
   TEXTO_ENTRADA_ABIERTA,
   textoAvisoEntradaAbierta,
+  textoYaSelloHoy,
 };
 
 // Message for a QR that cannot be shown (the screen never shows an older code instead).
