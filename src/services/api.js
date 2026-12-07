@@ -37,6 +37,8 @@ async function apiFetch(path, options = {}) {
       const error = await response.json().catch(() => ({}));
       const err = new Error(response.status === 401 ? MSG_SESION : (error.error || `HTTP ${response.status}`));
       err.status = response.status;
+      err.codigo = error.error || null;     // the server's code and its own words, for the screens that explain a refusal
+      err.detalle = error.detalle || null;
       if (response.status === 401 && !path.startsWith('/api/v2/auth/')) _avisarSesionExpirada();
       throw err;
     }

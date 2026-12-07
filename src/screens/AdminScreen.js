@@ -12,7 +12,9 @@ import HorarioAdmin from '../components/HorarioAdmin';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
-import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
+import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS, esSinServicio } from '../services/cobro';
+import { insigniasCola, serviciosElegibles, registrarConCola, mensajeDeError } from '../services/colaQr';
+import preguntarOtroCliente from '../components/preguntarOtroCliente';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
 import { presenciaPreseleccionada, cuerpoConLealtad, cuerpoReenvioConEleccion, opcionesDeConflicto, textoLealtadCobro, textoLlegadaRecepcion, textoCobroRegistrado, TITULO_CONFLICTO, TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta, debeOfrecerRegistroManual, textoPreguntaRegistroManual, TEXTO_SIN_SELLO_MANUAL, textoYaSelloHoy } from '../services/presenciaLogica';
 import LoyaltyQrScreen from './LoyaltyQrScreen';
@@ -180,7 +182,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
       });
       await cargarAgendaHoy();
     } catch (e) {
-      Alert.alert('Error', e.message || 'No se pudo agregar a la cola.');
+      Alert.alert('Error', e.detalle || e.message || 'No se pudo agregar a la cola.');
     } finally {
       setAgendaPend(p => { const n = new Set(p); n.delete(key); return n; });
     }
@@ -209,7 +211,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
     setRegEnviando(true);
     try {
       // Admin registra directo como confirmado (authenticated call: the session token is sent by api.registrar)
-      const res = await api.registrar(reg);
+      const res = await registrarConCola(api.registrar, reg, preguntarOtroCliente);
+      if (res.error === 'cancelado') { setRegEnviando(false); return; }
       if (!res.ok) {
         Alert.alert('No se registró', res.error === 'duplicate' ? 'Ese servicio ya estaba registrado.' : 'Intenta de nuevo.');
       } else {
@@ -219,7 +222,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         setTimeout(() => setRegExito(false), 2500);
         cargar(true);
       }
-    } catch (e) { Alert.alert('Error al registrar', e.message || 'Intenta de nuevo.'); }
+    } catch (e) { Alert.alert('Error al registrar', mensajeDeError(e)); }
     setRegEnviando(false);
   };
 
@@ -256,18 +259,27 @@ export default function AdminScreen({ onLogout, catalogo }) {
   };
 
   // ── Recepción: registrar + iniciar (POST /queue/control/checkin) ─────────
-  // forzar: the staff chose "Continuar" in the warning below. A failed pre-check never blocks (the warning is informative).
+  // forzar: true = the staff chose to go on (a scan row is reused by the server); 'otra' = another person with that phone.
+  // A failed pre-check never blocks (the warning is informative).
   const registrarRecepcion = async (forzar) => {
     if (!recNombre.trim()) { Alert.alert('Falta el nombre'); return; }
     if (!recBid) { Alert.alert('Elige un barbero'); return; }
     if (!recSvcNom) { Alert.alert('Elige un servicio'); return; }
     const telRec = telefonoCompleto(recTel);   // a partial number is never sent
-    if (forzar !== true && telRec) {
+    if (forzar !== true && forzar !== 'otra' && telRec) {
       let aviso = null;
       try {
         const j = await fetchAutenticado('/queue/control/abierta-hoy?phone=' + encodeURIComponent(telRec)).then(r => r.json());
         if (j && j.ok && j.abierta) aviso = j;
       } catch (e) { aviso = null; }
+      if (aviso && aviso.por_escaneo) {
+        Alert.alert('Ya está en la lista', 'Ese teléfono se anotó escaneando: ' + (aviso.nombre || '—') + '.', [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Es otra persona', onPress: () => registrarRecepcion('otra') },
+          { text: 'Es la misma', onPress: () => registrarRecepcion(true) },
+        ]);
+        return;
+      }
       if (aviso) {
         Alert.alert(TEXTO_ENTRADA_ABIERTA, textoAvisoEntradaAbierta(aviso.nombre, aviso.barbero), [
           { text: 'Cancelar', style: 'cancel' },
@@ -289,6 +301,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         service: recSvcNom,
         bebida: recBebida.trim() || null,
         bebida_es_otro: !!recBebida.trim(),
+        ...(forzar === 'otra' ? { otra_persona: true } : {}),
       };
       const res = await fetchAutenticado('/queue/control/checkin', {
         method: 'POST',
@@ -296,11 +309,12 @@ export default function AdminScreen({ onLogout, catalogo }) {
         body: JSON.stringify(body),
       }).then(r => r.json());
       if (!res.ok) {
-        Alert.alert('Error', res.error || 'No se pudo registrar');
+        Alert.alert('Error', res.detalle || res.error || 'No se pudo registrar');
         setRecEnviando(false);
         return;
       }
       setRecResultado({
+        reutilizada: !!res.reutilizada,
         presenciaHoy: !!res.presencia_hoy,
         nombre: recNombre.trim(),
         status: res.status,
@@ -486,6 +500,11 @@ export default function AdminScreen({ onLogout, catalogo }) {
           <Text style={{ fontSize: 14, color: COLORS.text3, marginTop: 6, textAlign: 'center', paddingHorizontal: 24 }}>
             {detalle}
           </Text>
+          {r.reutilizada && (
+            <Text style={{ fontSize: 14, color: COLORS.text2, marginTop: 8, textAlign: 'center', paddingHorizontal: 24 }}>
+              Ya estaba en la lista (escaneó el código): se actualizó su turno, sin duplicarlo.
+            </Text>
+          )}
           {!!lineaLealtad && (
             <View accessibilityRole="text" style={{ marginTop: 16, marginHorizontal: 24, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: COLORS.gold, backgroundColor: 'rgba(201,168,76,.12)' }}>
               <Text style={{ fontSize: 16, color: COLORS.gold, fontWeight: '600', textAlign: 'center' }}>{lineaLealtad}</Text>
@@ -634,6 +653,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const [enServicio, setEnServicio] = useState({});   // bid → the in-service queue entry (from /queue/control)
   const [cobro, setCobro] = useState(null);           // the open sheet: { barbero, entry }
   const [cobroPago, setCobroPago] = useState(null);   // no method is preselected: the cashier chooses
+  const [cobroServicio, setCobroServicio] = useState(null);   // only for a row without service (joined by scan)
   const [cobroPropinaModo, setCobroPropinaModo] = useState('ninguna');
   const [cobroOtro, setCobroOtro] = useState('');
   const [cobroBusy, setCobroBusy] = useState(false);
@@ -694,7 +714,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
   };
 
   const abrirCobro = (barbero, entry) => {
-    setCobroPago(null); setCobroPropinaModo('ninguna'); setCobroOtro(''); setCobroMsg(null);
+    setCobroPago(null); setCobroServicio(null); setCobroPropinaModo('ninguna'); setCobroOtro(''); setCobroMsg(null);
     setCobro({ barbero, entry });
     cargarPresentesCobro(entry);
   };
@@ -778,8 +798,10 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const { barbero, entry } = cobro;
     if (!barbero || !barbero.bid) { setCobroMsg({ texto: 'No encuentro al barbero de este servicio. Revisa la silla.' }); return; }
     if (!entry.id) { setCobroMsg({ texto: 'Falta el ID del servicio. Actualiza la pantalla antes de cobrar.' }); return; }
-    const propina = propinaCalculada(cobroPropinaModo, precioDelServicio(catalogo, entry.service) || 0, cobroOtro);
-    const est = estadoCobro({ catalogo, servicio: entry.service, pago: cobroPago, propina, busy: false });
+    const elegido = esSinServicio(entry.service) ? cobroServicio : null;
+    const servicio = elegido || entry.service;
+    const propina = propinaCalculada(cobroPropinaModo, precioDelServicio(catalogo, servicio) || 0, cobroOtro);
+    const est = estadoCobro({ catalogo, servicio, pago: cobroPago, propina, busy: false });
     if (!est.puedeConfirmar) { setCobroMsg({ texto: est.motivo }); return; }
     const tecleado = telefonoCompleto(cobroManualTel);
     const tipoActual = cobroEleccion ? cobroEleccion.tipo : null;
@@ -804,7 +826,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     // a phone typed and not registered as an arrival: the result says so (unless the sale stamped anyway, by a presence)
     const noRegistrada = opciones.decidido ? !!opciones.noRegistrada : (!!tecleado && tipoActual !== 'manual');
     setCobroBusy(true); setCobroMsg(null);
-    const base = { queue_id: entry.id, bid: barbero.bid, pago: cobroPago, propina };
+    const base = { queue_id: entry.id, bid: barbero.bid, pago: cobroPago, propina, ...(elegido ? { service: elegido } : {}) };
     const res = await enviarCobro(fetchAutenticado, cuerpoConLealtad(base, eleccionUsada));
     setCobroBusy(false);
     if (res.estado === 'conflicto_lealtad') {
@@ -879,8 +901,10 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const renderCobroSheet = () => {
     if (!cobro) return null;
     const { entry } = cobro;
-    const propina = propinaCalculada(cobroPropinaModo, precioDelServicio(catalogo, entry.service) || 0, cobroOtro);
-    const est = estadoCobro({ catalogo, servicio: entry.service, pago: cobroPago, propina, busy: cobroBusy });
+    const sinServicio = esSinServicio(entry.service);
+    const servicio = (sinServicio && cobroServicio) || entry.service;
+    const propina = propinaCalculada(cobroPropinaModo, precioDelServicio(catalogo, servicio) || 0, cobroOtro);
+    const est = estadoCobro({ catalogo, servicio, pago: cobroPago, propina, busy: cobroBusy });
     const fila = (etq, val, color) => (
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
         <Text style={{ fontSize: 14, color: COLORS.text2 }}>{etq}</Text>
@@ -900,7 +924,18 @@ export default function AdminScreen({ onLogout, catalogo }) {
           <ScrollView ref={sheetRef} keyboardShouldPersistTaps="handled" style={{ maxHeight: '90%' }} contentContainerStyle={{ backgroundColor: COLORS.s1, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 }}>
             <Text style={s.secLbl}>COBRAR SERVICIO · {cobro.barbero ? cobro.barbero.nombre : ''}</Text>
             <Text style={{ fontSize: 18, color: COLORS.text, fontWeight: '600' }}>{entry.client_name || 'Cliente'}</Text>
-            <Text style={{ fontSize: 14, color: COLORS.text2, marginTop: 2, marginBottom: 14 }}>{entry.service}</Text>
+            <Text style={{ fontSize: 14, color: COLORS.text2, marginTop: 2, marginBottom: 14 }}>{[entry.service, ...insigniasCola(entry)].join(' · ')}</Text>
+
+            {sinServicio && (
+              <>
+                <Text style={s.cardTitle}>Servicio realizado</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {serviciosElegibles(catalogo).map((x) => (
+                    <React.Fragment key={x.id}>{chip(cobroServicio === x.nom, () => setCobroServicio(x.nom), x.nom)}</React.Fragment>
+                  ))}
+                </View>
+              </>
+            )}
 
             <Text style={s.cardTitle}>Método de pago</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>

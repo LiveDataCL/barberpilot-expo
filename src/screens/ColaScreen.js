@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { COLORS, fmt, hoy } from '../constants';
 import { api } from '../services/api';
 import PaymentSheet from '../components/PaymentSheet';
+import { insigniasCola } from '../services/colaQr';
 
 // bid 'b1'...'b4' → lowercase nombre para la API de cola
 const queueId = (barbero) => barbero.nombre.toLowerCase();
@@ -211,7 +212,7 @@ export default function ColaScreen({ barbero, catalogo }) {
             <View style={s.inServiceRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.inServiceName}>{inService.client_name}</Text>
-                <Text style={s.inServiceSvc}>{inService.service}</Text>
+                <Text style={s.inServiceSvc}>{[inService.service, ...insigniasCola(inService)].join(' · ')}</Text>
                 {inService.drink && (
                   <Text style={s.inServiceDrink}>☕ {inService.drink}</Text>
                 )}
@@ -301,7 +302,7 @@ export default function ColaScreen({ barbero, catalogo }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.clientName}>{entry.client_name}</Text>
-                  <Text style={s.clientSvc}>{entry.service}</Text>
+                  <Text style={s.clientSvc}>{[entry.service, ...insigniasCola(entry)].join(' · ')}</Text>
                 </View>
               </View>
 

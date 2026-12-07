@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { COLORS, SERVICIOS_FALLBACK, fmt, hoy } from '../constants';
 import { api } from '../services/api';
 import { botonesPago, comisionPreview } from '../services/pagos';
+import { esDeEscaneo, mensajeDeError, TEXTO_COBRAR_EN_SILLAS } from '../services/colaQr';
 
 export default function PaymentSheet({ visible, entry, barbero, onClose, onCompleted, catalogo }) {
   const [pago,         setPago]         = useState('efectivo');
@@ -35,6 +36,28 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
   }, [visible, entry?.id]);
 
   if (!entry) return null;
+
+  // A customer who scanned in is charged from Cobrar (it carries the stamp). The server refuses this screen's sale too.
+  if (esDeEscaneo(entry)) {
+    return (
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+        <View style={s.backdrop}>
+          <TouchableOpacity style={s.backdropTouch} activeOpacity={1} onPress={onClose} />
+          <View style={s.sheet}>
+            <View style={s.handle} />
+            <View style={{ padding: 20 }}>
+              <Text style={s.title}>Se cobra en Cobrar</Text>
+              <Text style={s.subtitle}>{entry.client_name}</Text>
+              <Text style={{ color: COLORS.text2, fontSize: 15, lineHeight: 22, marginBottom: 20 }}>{TEXTO_COBRAR_EN_SILLAS}</Text>
+              <TouchableOpacity onPress={onClose} style={{ minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: COLORS.bg, fontWeight: '700', fontSize: 15 }}>Entendido</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
 
   // ── Price lookup ──────────────────────────────────────────────
   // Live catalog when available; SERVICIOS_FALLBACK only as last resort.
@@ -102,7 +125,7 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
       try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
       onCompleted();
     } catch (e) {
-      setError('Error al cerrar: ' + (e.message || 'Intenta de nuevo'));
+      setError('Error al cerrar: ' + mensajeDeError(e));
     } finally {
       setLoading(false);
     }

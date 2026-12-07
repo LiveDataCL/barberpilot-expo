@@ -28,6 +28,9 @@ export function metodosCobro(catalogo) {
     });
 }
 
+// A customer who joined by scanning has no service yet: the server's label, never a sale.
+export const esSinServicio = (s) => String(s || '').trim().toLowerCase() === 'por definir';
+
 // Price of the service in the catalogue (by name, or id). null when there is no match.
 export function precioDelServicio(catalogo, servicio) {
   const lista = catalogo && Array.isArray(catalogo.servicios) ? catalogo.servicios : [];
@@ -67,7 +70,9 @@ export function resumenCobro(metodos, clave, precio, propina) {
 export function estadoCobro({ catalogo, servicio, pago, propina, busy }) {
   const metodos = metodosCobro(catalogo);
   const precio = precioDelServicio(catalogo, servicio);
-  return { metodos, precio, ...evaluarCobro({ catalogo, metodos, pago, propina, busy, precio }) };
+  const estado = evaluarCobro({ catalogo, metodos, pago, propina, busy, precio });
+  if (esSinServicio(servicio)) estado.motivo = 'Elige el servicio realizado.';
+  return { metodos, precio, ...estado };
 }
 
 // Pure decision used by estadoCobro and by the tests: { motivo, puedeConfirmar, resumen }.

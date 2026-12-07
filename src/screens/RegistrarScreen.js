@@ -8,6 +8,8 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { API_URL, COLORS, SERVICIOS_FALLBACK, fmt, hoy } from '../constants';
 import { botonesPago, comisionPreview } from '../services/pagos';
+import preguntarOtroCliente from '../components/preguntarOtroCliente';
+import { registrarConCola, telefonoParaVenta, mensajeDeError } from '../services/colaQr';
 import { api } from '../services/api';
 import { updateDayNotification } from '../services/DayNotification';
 
@@ -145,9 +147,11 @@ export default function RegistrarScreen({ barbero, catalogo }) {
         hora,
         ts,
         cliente_nombre: clienteNombre.trim() || null,
+        cliente_telefono: guardarCliente ? telefonoParaVenta(cliTel) : null,
       };
 
-      const res = await api.registrar(reg);
+      const res = await registrarConCola(api.registrar, reg, preguntarOtroCliente);
+      if (res.error === 'cancelado') { setEnviando(false); return; }
       if (!res.ok) throw new Error(res.error || 'Error al registrar');
 
       // Actualizar notificación persistente del día
@@ -193,7 +197,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
         setCliCorreo(''); setCliNotas(''); setCliEncontrado(false); setExito(false);
       }, 2500);
     } catch (e) {
-      Alert.alert('Error', e.message);
+      Alert.alert(e.codigo ? 'No se registró' : 'Error', mensajeDeError(e));
     }
     setEnviando(false);
   };
