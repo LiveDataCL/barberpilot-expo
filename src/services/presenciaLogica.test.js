@@ -71,3 +71,8 @@ test('QR refresh: follows the server\'s relative time, never less than 200 ms', 
   assert.equal(L.msHastaRefresco(-5000), 200);
   assert.equal(L.msHastaRefresco(undefined), null);
 });
+
+test('the server wording wins, so a pending stamp is never silent', () => {
+  assert.equal(L.textoLealtadCobro({ resultado: 'en_cola', mensaje: 'Sello pendiente: se reintentará' }), 'Fidelidad: Sello pendiente: se reintentará');
+  assert.equal(L.textoLealtadCobro({ resultado: 'antes_de_inscripcion', mensaje: 'sin sello, la venta es anterior a la inscripción' }), 'Fidelidad: sin sello, la venta es anterior a la inscripción');
+});

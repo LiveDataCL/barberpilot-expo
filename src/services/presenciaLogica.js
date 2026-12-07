@@ -76,6 +76,7 @@ function textoYaSelloHoy(nombre) {
 // Short text of the loyalty outcome returned with a closing (mirrors the panel's wording).
 function textoLealtadCobro(l) {
   if (!l) return '';
+  if (l.mensaje) return 'Fidelidad: ' + l.mensaje;   // server wording: outcomes that must never be silent
   switch (l.resultado) {
     case 'sello': return 'Fidelidad: sello ' + l.sellos_ciclo + '/' + l.sellos_requeridos + (l.premio_emitido != null ? ' · premio emitido' : '');
     case 'dia_ya_sellado': return textoYaSelloHoy(l.nombre);
