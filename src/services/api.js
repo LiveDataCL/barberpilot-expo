@@ -62,6 +62,17 @@ export async function fetchAutenticado(path, options = {}) {
   });
 }
 
+// Recepción: known client by phone (GET /clientes/lookup). Sent WITH the session token: since the API's TD-024 change
+// (Nov 19 2026) a call without a staff session (admin/encargado) only gets { found, visitas } and no name, so the
+// name field never filled. Returns the parsed body, or null on any network/HTTP problem (autofill is best-effort).
+export async function buscarClientePorTelefono(tel) {
+  try {
+    const r = await fetchAutenticado(`/clientes/lookup?phone=${encodeURIComponent(tel)}`);
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
 export const api = {
   get:    (path)        => apiFetch(path),
   post:   (path, data)  => apiFetch(path, { method: 'POST',   body: JSON.stringify(data) }),

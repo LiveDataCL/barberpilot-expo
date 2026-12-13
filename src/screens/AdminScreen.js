@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { API_URL, COLORS, fmt, fmtM, hoy, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
 import { useBarberos } from '../hooks/useBarberos';
-import { api, fetchAutenticado } from '../services/api';
+import { api, fetchAutenticado, buscarClientePorTelefono } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
@@ -201,7 +201,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
     setRegEnviando(false);
   };
 
-  // ── Recepción: buscar cliente por teléfono (debounced, público) ──────────
+  // ── Recepción: buscar cliente por teléfono (debounced, con la sesión del admin) ──
   const buscarTelRecepcion = (tel) => {
     setRecTel(tel);
     setRecUltimaVisita(null);
@@ -210,8 +210,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
     recLookupTimer.current = setTimeout(async () => {
       setRecBuscando(true);
       try {
-        const r = await fetch(`${API_URL}/clientes/lookup?phone=${encodeURIComponent(tel)}`).then(x => x.json());
-        if (r.ok && r.found && r.cliente) {
+        const r = await buscarClientePorTelefono(tel);
+        if (r && r.ok && r.found && r.cliente) {
           setRecNombre(r.cliente.nombre || '');
           // ultima_visita here comes from cliente.ultima_visita (a raw
           // Postgres date, parseable directly by new Date() — same field
