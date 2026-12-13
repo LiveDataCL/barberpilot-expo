@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { API_URL, COLORS, fmt, fmtM, hoy, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
 import { useBarberos } from '../hooks/useBarberos';
-import { api, fetchAutenticado, buscarClientePorTelefono } from '../services/api';
+import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
@@ -250,12 +250,20 @@ export default function AdminScreen({ onLogout, catalogo }) {
         bebida: recBebida.trim() || null,
         bebida_es_otro: !!recBebida.trim(),
       };
-      const res = await fetch(`${API_URL}/queue/control/checkin`, {
+      // Sent WITH the session token (security step 0b): once the API's checkin switch is on, a call without an
+      // admin/encargado session gets 401 and nobody is added to the queue.
+      const resp = await fetchAutenticado('/queue/control/checkin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      }).then(r => r.json());
-      if (!res.ok) {
+      });
+      const res = await resp.json().catch(() => ({}));
+      if (resp.status === 401) {
+        Alert.alert('Sesión', MSG_SESION);
+        setRecEnviando(false);
+        return;
+      }
+      if (!resp.ok || !res.ok) {
         Alert.alert('Error', res.error || 'No se pudo registrar');
         setRecEnviando(false);
         return;
@@ -279,7 +287,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
 
   const sendPushToBarber = async (bid, title, body) => {
     try {
-      await fetch(`${API_URL}/push/test`, {
+      await fetchAutenticado('/push/test', {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({ bid, title, body }),
       });
