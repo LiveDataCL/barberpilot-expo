@@ -20,7 +20,7 @@ import Constants from 'expo-constants';
 import { API_URL, IS_STAGING, COLORS } from './src/constants';
 import { loadCachedBarberos } from './src/hooks/useBarberos';
 import LoginScreen       from './src/screens/LoginScreen';
-import { onSesionExpirada } from './src/services/api';
+import { onSesionExpirada, fetchAutenticado } from './src/services/api';
 import SetupPinScreen    from './src/screens/SetupPinScreen';
 import HoyScreen         from './src/screens/HoyScreen';
 import RegistrarScreen   from './src/screens/RegistrarScreen';
@@ -121,8 +121,10 @@ async function registrarPushToken(bid) {
     }
 
     log.push('enviando al API...');
-    const response = await fetch(
-      API_URL + '/push/token',
+    // Sent WITH the session token (security step 0b): the API only saves a token for a logged-in user,
+    // and a barber only for their own bid.
+    const response = await fetchAutenticado(
+      '/push/token',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

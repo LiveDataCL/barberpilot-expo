@@ -125,7 +125,7 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
 
   const testPush = async () => {
     try {
-      const res = await fetch(`${API_URL}/push/test`, {
+      const res = await fetchAutenticado('/push/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ bid: barbero.bid }),
