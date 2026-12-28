@@ -2,7 +2,7 @@
   "expo": {
     "name": "BarberPilot",
     "slug": "barberpilot",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#080706",
@@ -78,7 +78,27 @@
           "sounds": []
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Barberia",
+              "label": "BarberPilot: hoy en el local",
+              "description": "Cortes de hoy, facturación y estado de cada barbero",
+              "minWidth": "250dp",
+              "minHeight": "130dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen|not_keyguard",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview.png"
+            }
+          ]
+        }
+      ]
     ],
     "updates": {
       "enabled": true,

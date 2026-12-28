@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Feather } from '@expo/vector-icons';
 import { useFonts,
@@ -19,6 +19,7 @@ import { borrarCache } from './src/services/evaluacionCache';
 import Constants from 'expo-constants';
 import { API_URL, IS_STAGING, COLORS } from './src/constants';
 import { loadCachedBarberos } from './src/hooks/useBarberos';
+import { registrarWidget, actualizarWidget } from './src/widget';
 import LoginScreen       from './src/screens/LoginScreen';
 import { onSesionExpirada, fetchAutenticado } from './src/services/api';
 import SetupPinScreen    from './src/screens/SetupPinScreen';
@@ -53,6 +54,9 @@ Notifications.setNotificationHandler({
     shouldSetBadge:  false,
   }),
 });
+
+// Home screen widget (Android, admin's phone): the background handler must exist as soon as the bundle loads.
+registrarWidget();
 
 const TABS_BARBERO = [
   { id: 'hoy',        label: 'Hoy',       icon: 'scissors'    },
@@ -216,6 +220,13 @@ export default function App() {
       } catch { /* network error or timeout — stay on LoginScreen, token untouched */ }
       setAuthReady(true);
     })();
+  }, []);
+
+  // Home screen widget: fresh data each time the App comes to the front (does nothing where there is no widget).
+  useEffect(() => {
+    actualizarWidget();
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') actualizarWidget(); });
+    return () => sub.remove();
   }, []);
 
   // Navegar a Agenda cuando el barbero toca la notificación de nueva cita
