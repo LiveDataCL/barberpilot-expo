@@ -3,11 +3,18 @@ import {
   View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Dimensions, Modal,
 } from 'react-native';
 import { Text, TextInput, hoja, tono, legible } from '../tema';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { COLORS, fmt, hoy, diaTexto, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
 import SelectorTema from '../components/SelectorTema';
 import TarjetaWidget from '../components/TarjetaWidget';
+import Huellas from '../components/Huellas';
+import Opcion from '../components/Opcion';
+import Volver from '../components/Volver';
+import BarraAbajo from '../components/BarraAbajo';
+import { preguntarSalir } from '../components/BotonSalir';
+import { mapa, pestanaDe } from '../navegacion';
+import { hayWidget } from '../widget';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
@@ -36,24 +43,16 @@ function formatUltimaVisitaRelativa(fechaStr) {
     : 'hace ' + Math.floor(days / 30) + 'mes';
 }
 
-const TABS_ADMIN = [
-  { id: 'resumen',    label: 'Resumen',   icon: 'stats-chart-outline' },
-  { id: 'recepcion',  label: 'Recepción', icon: 'notifications-outline' },
-  { id: 'sillas',     label: 'Sillas',    icon: 'cut-outline' },
-  { id: 'registrar',  label: 'Registrar', icon: 'add-circle-outline' },
-  { id: 'horario',    label: 'Horario',   icon: 'time-outline' },
-  { id: 'agenda',     label: 'Agenda',    icon: 'calendar-outline' },
-];
-
-export default function AdminScreen({ onLogout, catalogo }) {
+// `pantalla` and `onIr` come from App.js (src/navegacion.js): the open tab survives a change of colors and answers Android's back button.
+export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   // Live catalog when available; SERVICIOS_FALLBACK only as last resort.
   const SERVICIOS = (catalogo?.servicios && catalogo.servicios.length > 0) ? catalogo.servicios : SERVICIOS_FALLBACK;
   const preciosCargando = !catalogo || catalogo.cargando === true;
+  const nav = mapa('admin');
   // Sillas: the board state of each barber (GET /api/v2/sillas/estado), refreshed with the screen's 30 s cargar()
   const [sillas, setSillas] = useState(null);
   const [sillasErr, setSillasErr] = useState(null);
   const [sillasBusy, setSillasBusy] = useState(null);
-  const [tab, setTab]             = useState('resumen');
   const [resumen, setResumen]     = useState(null);
   const [regsHoy, setRegsHoy]     = useState([]);
   const [loading, setLoading]     = useState(true);
@@ -85,6 +84,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const [recEnviando,     setRecEnviando]     = useState(false);
   const [recResultado,    setRecResultado]    = useState(null);
   const recLookupTimer = useRef(null);
+  // the result of a reception stays until the next step is chosen; leaving Recibir clears it
+  useEffect(() => { if (pantalla !== 'recibir') setRecResultado(null); }, [pantalla]);
 
   const { barberos } = useBarberos();
   const kpisHoy = useMemo(() => kpisPorBarbero(regsHoy, barberos), [regsHoy, barberos]);
@@ -133,6 +134,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
         const ctl = await fetchAutenticado('/queue/control').then((r) => r.json());
         if (ctl && ctl.ok && ctl.barberos) {
           setEnServicio(Object.fromEntries(Object.entries(ctl.barberos).map(([bid, v]) => [bid, v.enServicio || null])));
+          setEsperan(Object.fromEntries(Object.entries(ctl.barberos).map(([bid, v]) => [bid, v.enEspera || []])));
+          setSinBarbero(Array.isArray(ctl.pool) ? ctl.pool : []);
         }
       } catch { /* keep the last known entries */ }
     } catch {}
@@ -281,7 +284,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
       });
       setRecTel(''); setRecNombre(''); setRecBid(null); setRecSvcNom(null); setRecBebida('');
       setRecUltimaVisita(null);
-      setTimeout(() => setRecResultado(null), 2500);
+      cargar(true);   // Local shows the new client right away
     } catch (e) {
       Alert.alert('Error de conexión', e.message || '');
     }
@@ -455,6 +458,12 @@ export default function AdminScreen({ onLogout, catalogo }) {
           <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 6, textAlign: 'center', paddingHorizontal: 24 }}>
             {detalle}
           </Text>
+          <TouchableOpacity style={s.recSeguir} onPress={() => onIr('local')} accessibilityRole="button">
+            <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Ver las sillas</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.recOtro} onPress={() => setRecResultado(null)} accessibilityRole="button">
+            <Text style={{ fontSize: 15, color: COLORS.gold, fontWeight: '700' }}>Recibir a otro cliente</Text>
+          </TouchableOpacity>
         </View>
       );
     }
@@ -552,7 +561,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
           onPress={registrarRecepcion} disabled={recEnviando}>
           {recEnviando
             ? <ActivityIndicator color={COLORS.sobre} />
-            : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Registrar e iniciar</Text>
+            : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Recibir al cliente</Text>
           }
         </TouchableOpacity>
       </ScrollView>
@@ -563,7 +572,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
   // The state comes from the server. Mapping from the server's state to the words on screen:
   const etiquetaSilla = (b) => {
     if (b.state === 'cortando') return (b.estimated_end && b.remaining_min > 0)
-      ? 'Cortando, termina ' + b.estimated_end : 'Cortando, termina en breve';
+      ? 'Cortando hasta ' + b.estimated_end : 'Cortando, termina en breve';
     if (b.state === 'espera') return 'Con cliente en espera';
     if (b.state === 'siguiente') return 'Siguiente';
     if (b.state === 'disponible') return 'Disponible';
@@ -587,6 +596,28 @@ export default function AdminScreen({ onLogout, catalogo }) {
     } finally {
       setSillasBusy(null);
     }
+  };
+
+  // ── Who waits for each barber (server order), and "Iniciar": reception → chair → close, all from this phone.
+  const [esperan, setEsperan] = useState({});         // bid → the waiting queue entries (from /queue/control)
+  const [sinBarbero, setSinBarbero] = useState([]);   // waiting for the first barber who is free
+  const [iniciando, setIniciando] = useState(null);
+  const iniciarSiguiente = async (bid, entry) => {
+    if (iniciando) return;
+    setIniciando(entry.queue_id);
+    try {
+      // The server does not check that the chair is empty, and the panel may have moved since the last refresh: ask again right before.
+      const ctl = await fetchAutenticado('/queue/control').then((r) => r.json());
+      const b = ctl && ctl.ok && ctl.barberos ? ctl.barberos[bid] : null;
+      if (!b) throw new Error('No se pudo leer la cola. Intenta de nuevo.');
+      if (b.enServicio) throw new Error('Esa silla ya tiene a ' + b.enServicio.client_name + '.');
+      if (!(b.enEspera || []).some((e) => e.queue_id === entry.queue_id)) throw new Error(entry.client_name + ' ya no está esperando.');
+      await api.updateStatus(entry.queue_id, 'IN_SERVICE');
+    } catch (e) {
+      Alert.alert('No se inició', e.message || 'Intenta de nuevo.');
+    }
+    await cargar(true);
+    setIniciando(null);
   };
 
   // ── Cobrar (Sillas, admin): the closing sheet. The server does the closing (POST /api/v2/sillas/cobrar). ──
@@ -778,7 +809,13 @@ export default function AdminScreen({ onLogout, catalogo }) {
         onRefresh={() => { setRefreshing(true); cargar(true); }}
         tintColor={COLORS.gold} colors={[COLORS.gold]} />}
       contentContainerStyle={s.content}>
-      <Text style={s.secLbl}>Sillas ahora</Text>
+      <TouchableOpacity style={s.dia} onPress={() => onIr('resumen')} accessibilityRole="button" accessibilityLabel="Ver el resumen del día por barbero">
+        <View style={{ flex: 1 }}>
+          <Text style={s.diaVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(resumen?.hoy?.facturado || 0)}</Text>
+          <Text style={s.diaLbl}>{(resumen?.hoy?.servicios || 0) === 1 ? '1 servicio hoy' : (resumen?.hoy?.servicios || 0) + ' servicios hoy'}, ${fmt(resumen?.hoy?.total_barberos || 0)} a barberos</Text>
+        </View>
+        <Feather name="chevron-right" size={24} color={COLORS.text3} />
+      </TouchableOpacity>
       {sillasErr && (
         <Text style={{ fontSize: 13, color: COLORS.red, marginBottom: 12 }}>
           No se pudo actualizar las sillas. Se reintenta cada 30 s.
@@ -816,6 +853,25 @@ export default function AdminScreen({ onLogout, catalogo }) {
               </TouchableOpacity>
               )}
             </View>
+            {(esperan[b.bid] || []).length > 0 && (() => {
+              const cola = esperan[b.bid], sigue = cola[0];
+              const puede = !enServicio[b.bid] && b.state !== 'cortando' && b.status === 'en_turno';
+              return (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={{ fontSize: 15, color: COLORS.text2 }}>
+                    Sigue <Text style={{ color: COLORS.text, fontWeight: '700' }}>{sigue.client_name}</Text>{cola.length > 1 ? ' y ' + (cola.length - 1) + ' más' : ', ' + sigue.service}
+                  </Text>
+                  {puede && (
+                    <TouchableOpacity disabled={iniciando !== null} onPress={() => iniciarSiguiente(b.bid, sigue)} accessibilityRole="button"
+                      style={[s.sillaIniciar, iniciando !== null && { opacity: 0.5 }]}>
+                      {iniciando === sigue.queue_id
+                        ? <ActivityIndicator color={COLORS.sobre} />
+                        : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }} numberOfLines={1}>Iniciar a {(sigue.client_name || 'cliente').split(' ')[0]}</Text>}
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })()}
             {b.state === 'cortando' && (() => {
               // The queue id comes from the Sillas state (server). Without it, Cobrar stays off, with the reason shown.
               const barb = barberos.find((x) => x.bid === b.bid);
@@ -844,6 +900,11 @@ export default function AdminScreen({ onLogout, catalogo }) {
           </View>
         );
       })}
+      {sinBarbero.length > 0 && (
+        <Text style={{ fontSize: 15, color: COLORS.text2, marginTop: 4 }}>
+          {sinBarbero.length === 1 ? 'Espera al primer barbero libre: ' : 'Esperan al primer barbero libre: '}{sinBarbero.map((e) => e.client_name).join(', ')}
+        </Text>
+      )}
     </ScrollView>
   );
 
@@ -893,31 +954,19 @@ export default function AdminScreen({ onLogout, catalogo }) {
           );
         })}
 
-        {/* Accesos rápidos a tabs */}
-        <Text style={[s.secLbl, { marginTop: 20 }]}>Accesos rápidos</Text>
-        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
-          {[
-            { id: 'registrar', label: 'Registrar', icon: '➕', color: COLORS.gold },
-            { id: 'horario',   label: 'Horario',   icon: '🕘', color: COLORS.text2 },
-          ].map(item => (
-            <TouchableOpacity key={item.id}
-              style={{ flex: 1, minWidth: '45%', backgroundColor: COLORS.s2,
-                borderRadius: 14, borderWidth: 1, borderColor: COLORS.border,
-                padding: 16, alignItems: 'center', gap: 6 }}
-              onPress={() => setTab(item.id)}>
-              <Text style={{ fontSize: 26 }}>{item.icon}</Text>
-              <Text style={{ fontSize: 13, color: item.color, fontWeight: '600',
-                textAlign: 'center' }}>{item.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <SelectorTema />
-        <TarjetaWidget />
-
       </View>
     </ScrollView>
   );
 
+  const renderMas = () => (
+    <ScrollView style={s.scroll} contentContainerStyle={s.content}>
+      {nav.dentro.registrar && <Opcion icono="plus-circle" titulo="Registrar una venta" detalle="Un servicio que no pasó por una silla" onPress={() => onIr('registrar')} />}
+      {hayWidget() && <Opcion icono="smartphone" titulo="Widget de este teléfono" detalle="El resumen del día en tu pantalla de inicio" onPress={() => onIr('widget')} />}
+      <Opcion icono="shield" titulo="Equipos con huella" detalle="Quién entra como administrador sin PIN" onPress={() => onIr('huellas')} />
+      <View style={{ marginBottom: 24 }}><SelectorTema /></View>
+      <Opcion icono="log-out" titulo="Cerrar sesión" peligro onPress={() => preguntarSalir(onLogout)} />
+    </ScrollView>
+  );
 
   const renderAgenda = () => {
     const todasCitas = barberos.flatMap(b =>
@@ -987,38 +1036,30 @@ export default function AdminScreen({ onLogout, catalogo }) {
     );
   };
 
+  const dentro = nav.dentro[pantalla];
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      {/* Nav tabs admin */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.adminTabsOuter} contentContainerStyle={s.adminTabs}>
-        {TABS_ADMIN.map(t => (
-          <TouchableOpacity key={t.id} style={[s.adminTab, tab === t.id && s.adminTabOn]}
-            onPress={() => setTab(t.id)}>
-            <Ionicons name={t.icon} size={22} color={tab === t.id ? COLORS.gold : COLORS.text3} />
-            {t.id === 'agenda' && badgeAgenda > 0 && (
-              <View style={[s.badge, { backgroundColor: COLORS.gold }]}>
-                <Text style={[s.badgeTxt, { color: COLORS.sobre }]}>{badgeAgenda}</Text>
-              </View>
-            )}
-            <Text numberOfLines={1} style={[s.adminTabLbl, tab === t.id && { color: COLORS.gold }]}>
-              {t.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      {dentro && <Volver titulo={dentro.titulo} onVolver={() => onIr(dentro.padre)} />}
 
       {/* Contenido */}
-      {loading ? (
-        <View style={s.center}><ActivityIndicator size="large" color={COLORS.gold} /></View>
-      ) : (
-        tab === 'resumen'    ? renderResumen()    :
-        tab === 'agenda'     ? renderAgenda()     :
-        tab === 'registrar'  ? renderRegistrar()  :
-        tab === 'recepcion'  ? renderRecepcion()  :
-        tab === 'sillas'     ? renderSillas()     :
-        tab === 'horario'    ? <HorarioAdmin registrosHoy={regsHoy} /> :
-        null
-      )}
+      <View style={{ flex: 1 }}>
+        {loading ? (
+          <View style={s.center}><ActivityIndicator size="large" color={COLORS.gold} /></View>
+        ) : (
+          pantalla === 'local'     ? renderSillas()    :
+          pantalla === 'resumen'   ? renderResumen()   :
+          pantalla === 'agenda'    ? renderAgenda()    :
+          pantalla === 'recibir'   ? renderRecepcion() :
+          pantalla === 'horario' || pantalla === 'corregir'
+            ? <HorarioAdmin registrosHoy={regsHoy} modo={pantalla === 'corregir' ? 'corregir' : 'marcar'} onCorregir={() => onIr('corregir')} /> :
+          pantalla === 'registrar' ? renderRegistrar() :
+          pantalla === 'huellas'   ? <Huellas /> :
+          pantalla === 'widget'    ? <ScrollView style={s.scroll} contentContainerStyle={s.contentWidget}><TarjetaWidget /></ScrollView> :
+          renderMas()
+        )}
+      </View>
+
+      <BarraAbajo tabs={nav.tabs} activa={pestanaDe(nav, pantalla)} onIr={onIr} avisos={{ agenda: badgeAgenda }} />
 
       {renderCobroSheet()}
       {renderSinCobroSheet()}
@@ -1028,6 +1069,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
 
 const s = hoja(() => ({
   content:  { padding: 18, paddingBottom: 32 },
+  contentWidget: { paddingHorizontal: 18, paddingBottom: 32 },
   center:   { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty:    { alignItems: 'center', paddingVertical: 60 },
   emptyTxt: { fontSize: 17, color: COLORS.text3 },
@@ -1069,28 +1111,22 @@ const s = hoja(() => ({
   silla:       { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 10 },
   sillaEstado: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6, marginLeft: -2, backgroundColor: COLORS.s3 },
   sillaBtn:    { borderWidth: 1.5, borderColor: COLORS.gold, borderRadius: 12, minHeight: 48, minWidth: 84, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  recSeguir: { minHeight: 52, alignSelf: 'stretch', marginHorizontal: 28, marginTop: 24, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
+  recOtro: { minHeight: 48, alignSelf: 'stretch', marginHorizontal: 28, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
+  sillaIniciar: { minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center', marginTop: 10, paddingHorizontal: 12 },
   sillaCobrar: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
 
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18 },
   cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
-  // flexGrow 0: a horizontal ScrollView in a column stretches by default and leaves an empty block under the tabs
-  adminTabsOuter: { flexGrow: 0, backgroundColor: COLORS.s1, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  adminTabs: { flexDirection: 'row', paddingHorizontal: 4 },
-  // Sized to the label, never narrower than 88: one line, no mid-word breaks
-  adminTab:  { minWidth: 88, paddingHorizontal: 10, alignItems: 'center', paddingVertical: 8,
-    position: 'relative' },
-  adminTabOn:{ borderBottomWidth: 2, borderBottomColor: COLORS.gold },
-  adminTabLbl:  { fontSize: 13, color: COLORS.text3, marginTop: 3,
-    fontFamily: 'Montserrat_500Medium' },
+  // The day on top of Local
+  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 16, paddingVertical: 10, marginBottom: 12 },
+  diaLbl:   { fontSize: 13, color: COLORS.text2 },
+  diaVal:   { fontSize: 26, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginVertical: 2 },
+
   // A button that still needs something: it stays readable, because it says what is missing
   apagado:  { backgroundColor: COLORS.s3, borderWidth: 1, borderColor: COLORS.border2 },
-  badge:    { position: 'absolute', top: 6, right: '20%',
-    backgroundColor: COLORS.red, borderRadius: 10,
-    minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 4 },
-  badgeTxt: { fontSize: 13, color: COLORS.sobre, fontWeight: '700' },
 
   input:     { backgroundColor: COLORS.s2, borderRadius: 10, borderWidth: 1,
     borderColor: COLORS.border2, color: COLORS.text, fontSize: 17, padding: 14 },

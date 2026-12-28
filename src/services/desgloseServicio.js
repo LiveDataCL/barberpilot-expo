@@ -6,7 +6,7 @@
 // Nothing is recomputed from a rate here and nothing is written back.
 // The tip is NEVER added into the commission figure: it is always its own line.
 // "Total por el servicio" = bb + propina, the same sum the rows already showed
-// as a single number (HoyScreen / LiquidacionScreen); the cierre and the bonus
+// as a single number (GananciasScreen); the cierre and the bonus
 // keep reading r.bb and r.propina exactly as before.
 //
 // Self-contained on purpose (no react-native imports) so it can be unit tested

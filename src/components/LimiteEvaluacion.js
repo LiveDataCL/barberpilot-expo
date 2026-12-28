@@ -1,4 +1,4 @@
-// The React Native boundary used by ConfigScreen around MiEvaluacion. The logic is in limiteErrorCore.js.
+// The React Native boundary used by App.js around MiEvaluacion. The logic is in limiteErrorCore.js.
 import React from 'react';
 import { View } from 'react-native';
 import { Text, hoja } from '../tema';

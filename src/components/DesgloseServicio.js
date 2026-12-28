@@ -15,7 +15,7 @@ export default function DesgloseServicio({ registro }) {
     <View style={s.wrap}>
       {d.filas.map((f) => (
         <View key={f.tipo} style={s.fila}>
-          <Text style={[s.lbl, f.tipo === 'total' && s.bold]} numberOfLines={1}>{f.etiqueta}</Text>
+          <Text style={[s.lbl, f.tipo === 'total' && s.bold]} numberOfLines={2}>{f.etiqueta}</Text>
           <Text style={[s.val, { color: COLORS[COLOR_POR_TIPO[f.tipo]] }, f.tipo === 'total' && s.bold]}>{f.valor}</Text>
         </View>
       ))}

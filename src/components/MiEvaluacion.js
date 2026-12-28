@@ -1,4 +1,4 @@
-// "Mi evaluación": the barber's own evaluation of the current month, read-only, on the Config tab (segmented control "Perfil" / "Mi evaluación").
+// "Mi evaluación": the barber's own evaluation of the current month, read-only, on its own tab ("Evaluación").
 // Data: GET /api/v2/me/evaluation (the session decides whose data; the API ignores any barber or month parameter). No month selector.
 // States: loading; ok (with "Actualizado: hh:mm"); offline (last good answer with "sin conexión — datos de hh:mm"); no evaluation; error.
 // Pull to refresh. The last good answer is cached on the device (src/services/evaluacionCache.js).

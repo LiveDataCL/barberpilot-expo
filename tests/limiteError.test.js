@@ -57,11 +57,10 @@ test('the boundary never logs (no console output of the answer)', () => {
   assert.equal(/console\./.test(src), false);
 });
 
-test('ConfigScreen wraps only the evaluation branch in the boundary, outside the segmented control', () => {
-  const config = fs.readFileSync(new URL('../src/screens/ConfigScreen.js', import.meta.url), 'utf8');
-  assert.match(config, /import LimiteEvaluacion from '\.\.\/components\/LimiteEvaluacion';/);
-  assert.match(config, /<LimiteEvaluacion>\s*<MiEvaluacion barbero=\{barbero\} \/>\s*<\/LimiteEvaluacion>/);
-  // the segmented control is rendered before the boundary, so it stays up when the evaluation fails
-  const iSeg = config.indexOf('{segmentos}'), iLim = config.indexOf('<LimiteEvaluacion>');
-  assert.ok(iSeg > 0 && iLim > iSeg, 'segmented control before the boundary');
+test('App wraps only the evaluation in the boundary: the bottom bar stays up when the evaluation fails', () => {
+  const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
+  assert.match(app, /import LimiteEvaluacion\s+from '\.\/src\/components\/LimiteEvaluacion';/);
+  assert.match(app, /<LimiteEvaluacion><MiEvaluacion barbero=\{usuario\} \/><\/LimiteEvaluacion>/);
+  const barra = app.slice(app.indexOf('<BarraAbajo'));
+  assert.ok(barra.startsWith('<BarraAbajo') && !/LimiteEvaluacion/.test(barra), 'the bar is outside the boundary');
 });

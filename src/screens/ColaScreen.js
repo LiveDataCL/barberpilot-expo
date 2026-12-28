@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Linking,
+  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Linking, AppState,
 } from 'react-native';
 import { Text, hoja, tono } from '../tema';
 import * as Haptics from 'expo-haptics';
+import { Feather } from '@expo/vector-icons';
 import { COLORS, fmt, hoy } from '../constants';
 import { api } from '../services/api';
+import { resumirVentas } from '../services/ganancias';
+import { updateDayNotification } from '../services/DayNotification';
 import PaymentSheet from '../components/PaymentSheet';
 
 // bid 'b1'...'b4' → lowercase nombre para la API de cola
@@ -52,13 +55,13 @@ async function openPostServiceWhatsApp(phone, name) {
   } catch (_) {}
 }
 
-// ── Pantalla principal ─────────────────────────────────────────
-export default function ColaScreen({ barbero, catalogo }) {
+// ── Pantalla principal: the "Ahora" tab (what he earned today, who is in the chair and who comes next) ──
+export default function ColaScreen({ barbero, catalogo, onVerGanancias }) {
   const barberId = queueId(barbero);
 
   const [queue,        setQueue]        = useState([]);
   const [agenda,       setAgenda]       = useState([]);
-  const [hoyData,      setHoyData]      = useState(null);
+  const [hoyResumen,   setHoyResumen]   = useState(null);   // his own day (services and earnings)
   const [loading,      setLoading]      = useState(true);
   const [refreshing,   setRefreshing]   = useState(false);
   const [disponible,   setDisponible]   = useState(null);   // the server's word: true, false, or null while unknown
@@ -79,7 +82,11 @@ export default function ColaScreen({ barbero, catalogo }) {
       if (aData?.ok)  setAgenda(
         (aData.appointments || []).filter(a => a.estado !== 'cancelado')
       );
-      if (hData?.ok)  setHoyData(hData);
+      if (hData?.ok) {
+        const r = resumirVentas(hData.registros || []);
+        setHoyResumen(r);
+        updateDayNotification(barbero, r.n, null, r.ganado);
+      }
       const yo = Array.isArray(bData) ? bData.find(b => b.bid === barbero.bid) : null;
       setDisponible(yo && typeof yo.disponible === 'boolean' ? yo.disponible : null);
     } catch {}
@@ -87,11 +94,12 @@ export default function ColaScreen({ barbero, catalogo }) {
     setRefreshing(false);
   }, [barberId, barbero.bid]);
 
-  // Montaje + polling cada 20 s
+  // This is the first screen of the App: it refreshes every 30 s while the App is in front, and at once when it comes back to the front.
   useEffect(() => {
     cargar();
-    const id = setInterval(() => cargar(true), 20000);
-    return () => clearInterval(id);
+    const id = setInterval(() => { if (AppState.currentState === 'active') cargar(true); }, 30000);
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') cargar(true); });
+    return () => { clearInterval(id); sub.remove(); };
   }, [cargar]);
 
   // ── Datos derivados ────────────────────────────────────────
@@ -104,11 +112,6 @@ export default function ColaScreen({ barbero, catalogo }) {
   const citasActivas = agenda.filter(a =>
     a.estado === 'pendiente' || a.estado === 'confirmado'
   ).sort((a, b) => (a.hora_inicio || '').localeCompare(b.hora_inicio || ''));
-
-  // Stats del footer
-  const completados = hoyData?.servicios || 0;
-  const facturado   = hoyData?.facturado  || 0;
-  const ticketProm  = completados > 0 ? Math.round(facturado / completados) : 0;
 
   // ── Acciones de cola (walk-ins) ────────────────────────────
   const addPending    = (id) => setPending(p => new Set([...p, id]));
@@ -172,6 +175,17 @@ export default function ColaScreen({ barbero, catalogo }) {
           />
         }
       >
+        {/* ── What he earned today: the figure he opens the App for. Opens Ganancias. ── */}
+        {hoyResumen && (
+          <TouchableOpacity style={s.hoyFila} onPress={onVerGanancias} accessibilityRole="button" accessibilityLabel="Ver mis ganancias">
+            <View style={{ flex: 1 }}>
+              <Text style={s.hoyLbl}>{hoyResumen.n === 0 ? 'Hoy aún no tienes servicios' : 'Hoy, ' + hoyResumen.n + (hoyResumen.n === 1 ? ' servicio' : ' servicios')}</Text>
+              <Text style={s.hoyVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(hoyResumen.ganado)} para ti</Text>
+            </View>
+            <Feather name="chevron-right" size={24} color={COLORS.text3} />
+          </TouchableOpacity>
+        )}
+
         {/* ── Disponibilidad: what the shop has marked (the front desk changes it; this phone only shows it) ── */}
         {disponible !== null && (
           <View style={[s.toggle, disponible ? s.toggleOn : s.toggleOff]} accessibilityRole="text">
@@ -392,18 +406,6 @@ export default function ColaScreen({ barbero, catalogo }) {
             </View>
           );
         })}
-
-        {/* ── Stats del día ── */}
-        <View style={s.statsRow}>
-          <View style={s.statCard}>
-            <Text style={[s.statVal, { color: COLORS.ok }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{completados}</Text>
-            <Text style={s.statLbl}>Completados hoy</Text>
-          </View>
-          <View style={s.statCard}>
-            <Text style={[s.statVal, { color: COLORS.gold }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(ticketProm)}</Text>
-            <Text style={s.statLbl}>Ticket promedio</Text>
-          </View>
-        </View>
       </ScrollView>
 
       <PaymentSheet
@@ -533,9 +535,8 @@ const s = hoja(() => ({
   emptyTxt: { fontSize: 17, color: COLORS.text3, marginBottom: 6 },
   emptySub: { fontSize: 13, color: COLORS.text3, textAlign: 'center', lineHeight: 20 },
 
-  // Stats footer
-  statsRow: { flexDirection: 'row', gap: 10, marginTop: 24 },
-  statCard: { flex: 1, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16, alignItems: 'center' },
-  statVal:  { fontSize: 20, fontFamily: 'Montserrat_700Bold', marginBottom: 4 },
-  statLbl:  { fontSize: 13, color: COLORS.text3, fontFamily: 'Montserrat_500Medium' },
+  // His day, on top
+  hoyFila: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 68, backgroundColor: tono('ok', 0.08), borderRadius: 14, borderWidth: 1, borderColor: tono('ok', 0.25), paddingHorizontal: 16, paddingVertical: 10, marginBottom: 12 },
+  hoyLbl:  { fontSize: 13, color: COLORS.text2 },
+  hoyVal:  { fontSize: 20, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginTop: 2 },
 }));
