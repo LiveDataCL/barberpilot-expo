@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, fmt, hoy, diaTexto, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
 import SelectorTema from '../components/SelectorTema';
+import TarjetaWidget from '../components/TarjetaWidget';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
@@ -911,6 +912,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
           ))}
         </View>
         <SelectorTema />
+        <TarjetaWidget />
 
       </View>
     </ScrollView>
