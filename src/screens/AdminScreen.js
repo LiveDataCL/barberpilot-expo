@@ -562,7 +562,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   // The state comes from the server. Mapping from the server's state to the words on screen:
   const etiquetaSilla = (b) => {
     if (b.state === 'cortando') return (b.estimated_end && b.remaining_min > 0)
-      ? 'Cortando, termina ' + b.estimated_end : 'Cortando, termina en breve';
+      ? 'Cortando hasta ' + b.estimated_end : 'Cortando, termina en breve';
     if (b.state === 'espera') return 'Con cliente en espera';
     if (b.state === 'siguiente') return 'Siguiente';
     if (b.state === 'disponible') return 'Disponible';
@@ -779,13 +779,11 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
       contentContainerStyle={s.content}>
       <TouchableOpacity style={s.dia} onPress={() => onIr('resumen')} accessibilityRole="button" accessibilityLabel="Ver el resumen del día por barbero">
         <View style={{ flex: 1 }}>
-          <Text style={s.diaLbl}>{diaTexto(hoy())}</Text>
           <Text style={s.diaVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(resumen?.hoy?.facturado || 0)}</Text>
-          <Text style={s.diaLbl}>{(resumen?.hoy?.servicios || 0) === 1 ? '1 servicio' : (resumen?.hoy?.servicios || 0) + ' servicios'}, ${fmt(resumen?.hoy?.total_barberos || 0)} a barberos</Text>
+          <Text style={s.diaLbl}>{(resumen?.hoy?.servicios || 0) === 1 ? '1 servicio hoy' : (resumen?.hoy?.servicios || 0) + ' servicios hoy'}, ${fmt(resumen?.hoy?.total_barberos || 0)} a barberos</Text>
         </View>
         <Feather name="chevron-right" size={24} color={COLORS.text3} />
       </TouchableOpacity>
-      <Text style={s.secLbl}>Sillas ahora</Text>
       {sillasErr && (
         <Text style={{ fontSize: 13, color: COLORS.red, marginBottom: 12 }}>
           No se pudo actualizar las sillas. Se reintenta cada 30 s.
@@ -1064,7 +1062,7 @@ const s = hoja(() => ({
   cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
   // The day on top of Local
-  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 18 },
+  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 16, paddingVertical: 10, marginBottom: 12 },
   diaLbl:   { fontSize: 13, color: COLORS.text2 },
   diaVal:   { fontSize: 26, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginVertical: 2 },
 
