@@ -89,3 +89,11 @@ test('the bar leaves room for the phone\'s own bar or line, and its buttons are 
   assert.match(barra, /minHeight: 58/);
   assert.match(barra, /minWidth: 48/);
 });
+
+test('reception, chair and close are complete for the admin: receive, start who waits, charge', () => {
+  assert.match(admin, /\/queue\/control\/checkin/); assert.match(admin, /onIr\('local'\)[\s\S]{0,200}Ver las sillas/);
+  const iniciar = admin.slice(admin.indexOf('const iniciarSiguiente'), admin.indexOf("api.updateStatus(entry.queue_id, 'IN_SERVICE')"));
+  assert.match(iniciar, /\/queue\/control[\s\S]*b\.enServicio[\s\S]*throw/, 'asks the server again before starting: never two clients in one chair');
+  assert.match(admin, /const puede = !enServicio\[b\.bid\] && b\.state !== 'cortando' && b\.status === 'en_turno'/);
+  assert.match(admin, /renderCobroSheet\(\)/);
+});

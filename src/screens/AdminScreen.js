@@ -84,6 +84,8 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   const [recEnviando,     setRecEnviando]     = useState(false);
   const [recResultado,    setRecResultado]    = useState(null);
   const recLookupTimer = useRef(null);
+  // the result of a reception stays until the next step is chosen; leaving Recibir clears it
+  useEffect(() => { if (pantalla !== 'recibir') setRecResultado(null); }, [pantalla]);
 
   const { barberos } = useBarberos();
   const kpisHoy = useMemo(() => kpisPorBarbero(regsHoy, barberos), [regsHoy, barberos]);
@@ -132,6 +134,8 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
         const ctl = await fetchAutenticado('/queue/control').then((r) => r.json());
         if (ctl && ctl.ok && ctl.barberos) {
           setEnServicio(Object.fromEntries(Object.entries(ctl.barberos).map(([bid, v]) => [bid, v.enServicio || null])));
+          setEsperan(Object.fromEntries(Object.entries(ctl.barberos).map(([bid, v]) => [bid, v.enEspera || []])));
+          setSinBarbero(Array.isArray(ctl.pool) ? ctl.pool : []);
         }
       } catch { /* keep the last known entries */ }
     } catch {}
@@ -280,7 +284,6 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
       });
       setRecTel(''); setRecNombre(''); setRecBid(null); setRecSvcNom(null); setRecBebida('');
       setRecUltimaVisita(null);
-      setTimeout(() => setRecResultado(null), 2500);
       cargar(true);   // Local shows the new client right away
     } catch (e) {
       Alert.alert('Error de conexión', e.message || '');
@@ -455,6 +458,12 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
           <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 6, textAlign: 'center', paddingHorizontal: 24 }}>
             {detalle}
           </Text>
+          <TouchableOpacity style={s.recSeguir} onPress={() => onIr('local')} accessibilityRole="button">
+            <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Ver las sillas</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.recOtro} onPress={() => setRecResultado(null)} accessibilityRole="button">
+            <Text style={{ fontSize: 15, color: COLORS.gold, fontWeight: '700' }}>Recibir a otro cliente</Text>
+          </TouchableOpacity>
         </View>
       );
     }
@@ -552,7 +561,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
           onPress={registrarRecepcion} disabled={recEnviando}>
           {recEnviando
             ? <ActivityIndicator color={COLORS.sobre} />
-            : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Registrar e iniciar</Text>
+            : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Recibir al cliente</Text>
           }
         </TouchableOpacity>
       </ScrollView>
@@ -587,6 +596,28 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
     } finally {
       setSillasBusy(null);
     }
+  };
+
+  // ── Who waits for each barber (server order), and "Iniciar": reception → chair → close, all from this phone.
+  const [esperan, setEsperan] = useState({});         // bid → the waiting queue entries (from /queue/control)
+  const [sinBarbero, setSinBarbero] = useState([]);   // waiting for the first barber who is free
+  const [iniciando, setIniciando] = useState(null);
+  const iniciarSiguiente = async (bid, entry) => {
+    if (iniciando) return;
+    setIniciando(entry.queue_id);
+    try {
+      // The server does not check that the chair is empty, and the panel may have moved since the last refresh: ask again right before.
+      const ctl = await fetchAutenticado('/queue/control').then((r) => r.json());
+      const b = ctl && ctl.ok && ctl.barberos ? ctl.barberos[bid] : null;
+      if (!b) throw new Error('No se pudo leer la cola. Intenta de nuevo.');
+      if (b.enServicio) throw new Error('Esa silla ya tiene a ' + b.enServicio.client_name + '.');
+      if (!(b.enEspera || []).some((e) => e.queue_id === entry.queue_id)) throw new Error(entry.client_name + ' ya no está esperando.');
+      await api.updateStatus(entry.queue_id, 'IN_SERVICE');
+    } catch (e) {
+      Alert.alert('No se inició', e.message || 'Intenta de nuevo.');
+    }
+    await cargar(true);
+    setIniciando(null);
   };
 
   // ── Cobrar (Sillas, admin): the closing sheet. The server does the closing (POST /api/v2/sillas/cobrar). ──
@@ -822,6 +853,25 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
               </TouchableOpacity>
               )}
             </View>
+            {(esperan[b.bid] || []).length > 0 && (() => {
+              const cola = esperan[b.bid], sigue = cola[0];
+              const puede = !enServicio[b.bid] && b.state !== 'cortando' && b.status === 'en_turno';
+              return (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={{ fontSize: 15, color: COLORS.text2 }}>
+                    Sigue <Text style={{ color: COLORS.text, fontWeight: '700' }}>{sigue.client_name}</Text>{cola.length > 1 ? ' y ' + (cola.length - 1) + ' más' : ', ' + sigue.service}
+                  </Text>
+                  {puede && (
+                    <TouchableOpacity disabled={iniciando !== null} onPress={() => iniciarSiguiente(b.bid, sigue)} accessibilityRole="button"
+                      style={[s.sillaIniciar, iniciando !== null && { opacity: 0.5 }]}>
+                      {iniciando === sigue.queue_id
+                        ? <ActivityIndicator color={COLORS.sobre} />
+                        : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }} numberOfLines={1}>Iniciar a {(sigue.client_name || 'cliente').split(' ')[0]}</Text>}
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })()}
             {b.state === 'cortando' && (() => {
               // The queue id comes from the Sillas state (server). Without it, Cobrar stays off, with the reason shown.
               const barb = barberos.find((x) => x.bid === b.bid);
@@ -850,6 +900,11 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
           </View>
         );
       })}
+      {sinBarbero.length > 0 && (
+        <Text style={{ fontSize: 15, color: COLORS.text2, marginTop: 4 }}>
+          {sinBarbero.length === 1 ? 'Espera al primer barbero libre: ' : 'Esperan al primer barbero libre: '}{sinBarbero.map((e) => e.client_name).join(', ')}
+        </Text>
+      )}
     </ScrollView>
   );
 
@@ -1056,6 +1111,9 @@ const s = hoja(() => ({
   silla:       { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 10 },
   sillaEstado: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6, marginLeft: -2, backgroundColor: COLORS.s3 },
   sillaBtn:    { borderWidth: 1.5, borderColor: COLORS.gold, borderRadius: 12, minHeight: 48, minWidth: 84, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  recSeguir: { minHeight: 52, alignSelf: 'stretch', marginHorizontal: 28, marginTop: 24, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
+  recOtro: { minHeight: 48, alignSelf: 'stretch', marginHorizontal: 28, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
+  sillaIniciar: { minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center', marginTop: 10, paddingHorizontal: 12 },
   sillaCobrar: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
 
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
