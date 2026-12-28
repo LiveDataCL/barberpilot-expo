@@ -122,7 +122,7 @@ const s = hoja(() => ({
   avatarBig:    { width: 96, height: 96, borderRadius: 48,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 10, overflow: 'hidden' },
-  avatarBigTxt: { fontSize: 44 },
+  avatarBigTxt: { fontSize: 44, color: COLORS.text },
   avatarImg:    { width: 96, height: 96, borderRadius: 48 },
   previewNom:   { fontSize: 20, color: COLORS.text, fontWeight: '500', marginBottom: 6 },
   adminNote:    { fontSize: 15, color: COLORS.text3, textAlign: 'center', paddingHorizontal: 32 },
