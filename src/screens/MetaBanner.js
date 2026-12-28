@@ -6,8 +6,12 @@ import { getMetaBarbero, serviciosNecesarios } from '../services/metas';
 
 const ETIQUETA = { hoy: 'del día', semana: 'de la semana', mes: 'del mes' };
 
-export default function MetaBanner({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
-  if (!['hoy', 'semana', 'mes'].includes(periodo)) return null;
+// Goals exist for these three periods only. The check is outside the banner: inside, it would change the number of hooks when the period changes.
+export default function MetaBanner(props) {
+  return ['hoy', 'semana', 'mes'].includes(props.periodo) ? <Meta {...props} /> : null;
+}
+
+function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
 
   const metaFact = getMetaBarbero(periodo, configNegocio);
   // services still needed = what is left of the EARNINGS goal / what one service earns this barber (not the service price)

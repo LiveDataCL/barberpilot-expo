@@ -523,7 +523,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
           {SERVICIOS.filter(function(sv) { return sv.id !== 'custom'; }).map(function(sv) {
             return (
               <TouchableOpacity key={sv.id}
-                style={{ width: 124, minHeight: 72, justifyContent: 'center', backgroundColor: recSvcNom === sv.nom ? tono('gold', 0.12) : COLORS.s2,
+                style={{ width: 124, minHeight: 72, backgroundColor: recSvcNom === sv.nom ? tono('gold', 0.12) : COLORS.s2,
                   borderRadius: 12, borderWidth: 1,
                   borderColor: recSvcNom === sv.nom ? COLORS.gold : COLORS.border,
                   padding: 12, marginRight: 8, alignItems: 'center', justifyContent: 'center' }}

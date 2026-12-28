@@ -175,7 +175,7 @@ export default function App() {
   });
   // The theme is the key of the screens: changing it draws them again with the other palette (App keeps the session and the open tab).
   const [tema, setTema] = useState(temaActual());
-  useEffect(() => alCambiarTema(setTema), []);
+  useEffect(() => alCambiarTema((t) => { setTema(t); actualizarWidget({ forzar: true }); }), []);   // the widget follows the App's colors
   const estiloBarra = tema === 'oscura' ? 'light' : 'dark';
   const [avatarEmoji,  setAvatarEmoji]  = useState(null);
   const [avatarImage,  setAvatarImage]  = useState(null);

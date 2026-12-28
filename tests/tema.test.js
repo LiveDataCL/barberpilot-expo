@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { coloresWidget } from '../src/widget/colores.js';
 import { PALETAS, COLORS, ponerPaleta, temaActual, contraste, legible, tono } from '../src/tema/paleta.js';
 
 const RAIZ = new URL('..', import.meta.url).pathname;
@@ -49,6 +50,18 @@ test('changing the palette changes COLORS in place; an unknown name changes noth
   assert.equal(COLORS.bg, PALETAS.clara.bg);
   assert.equal(tono('gold', 0.1), 'rgba(11,90,67,0.1)');
 });
+
+for (const nombre of Object.keys(PALETAS)) {
+  test(`${nombre}: the home screen widget follows the palette and every text on it reads`, () => {
+    ponerPaleta(nombre);
+    const c = coloresWidget();
+    ponerPaleta('clara');
+    assert.equal(c.fondo, PALETAS[nombre].s1);
+    for (const [k, v] of Object.entries({ ...c.tonos, texto: c.texto, texto2: c.texto2, cifra: c.cifra, principal: c.principal, alerta: c.alerta })) {
+      assert.ok(contraste(v, c.fondo) >= 4.9, `${k}: ${contraste(v, c.fondo).toFixed(2)}`);
+    }
+  });
+}
 
 for (const f of archivos) {
   test(`${f}: sizes, typeface and colors follow the theme`, () => {
