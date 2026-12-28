@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Animated } from 'react-native';
 import { Text, hoja, tono } from '../tema';
 import { COLORS, fmt } from '../constants';
+import Pieza from '../components/Pieza';
 import { getMetaBarbero, serviciosNecesarios } from '../services/metas';
 
 const ETIQUETA = { hoy: 'del día', semana: 'de la semana', mes: 'del mes' };
@@ -41,7 +42,8 @@ function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
   return (
     <View style={s.card}>
       <View style={s.head}>
-        <Text style={s.titulo}>Meta {ETIQUETA[periodo]}</Text>
+        {pctAvg >= 100 && <Pieza nombre="trofeo" lado={64} style={{ marginVertical: -8, marginLeft: -6, marginRight: 6 }} />}
+        <Text style={[s.titulo, { flex: 1 }]}>Meta {ETIQUETA[periodo]}{pctAvg >= 100 ? ' cumplida' : ''}</Text>
         <Text style={[s.pct, pctAvg >= 100 && { color: COLORS.ok }]}>
           {pctAvg}%
         </Text>
@@ -49,7 +51,7 @@ function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
 
       <View style={s.fila}>
         <View style={s.filaHead}>
-          <Text style={s.filaLbl}>✂️ Servicios</Text>
+          <Text style={s.filaLbl}>Servicios</Text>
           <Text style={s.filaNum}>{metaSvc === null ? String(svc) : svc + ' / ' + metaSvc}</Text>
         </View>
         {metaSvc !== null && (
@@ -66,7 +68,7 @@ function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
 
       <View style={[s.fila, { marginBottom: 0 }]}>
         <View style={s.filaHead}>
-          <Text style={s.filaLbl}>💰 Mis ganancias</Text>
+          <Text style={s.filaLbl}>Mis ganancias</Text>
           <Text style={s.filaNum}>{fmtVal(bb)} / {fmtVal(metaFact)}</Text>
         </View>
         <View style={s.barBg}>
@@ -83,7 +85,7 @@ function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
 
 const s = hoja(() => ({
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
-    borderColor: COLORS.border, padding: 16, marginBottom: 14 },
+    borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, padding: 16, marginBottom: 14 },
   head:     { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 14 },
   titulo:   { fontSize: 15, color: COLORS.text, fontWeight: '700' },

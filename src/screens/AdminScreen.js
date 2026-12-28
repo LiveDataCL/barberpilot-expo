@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
-  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Dimensions, Modal,
+  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Dimensions, Modal, PixelRatio,
 } from 'react-native';
 import { Text, TextInput, hoja, tono, legible } from '../tema';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -11,9 +11,14 @@ import TarjetaWidget from '../components/TarjetaWidget';
 import Huellas from '../components/Huellas';
 import Opcion from '../components/Opcion';
 import Volver from '../components/Volver';
+import Boton from '../components/Boton';
+import Loseta from '../components/Loseta';
+import ListaServicios from '../components/ListaServicios';
+import Pieza from '../components/Pieza';
 import BarraAbajo from '../components/BarraAbajo';
 import { preguntarSalir } from '../components/BotonSalir';
 import { mapa, pestanaDe } from '../navegacion';
+import { piezaPago, piezaSilla } from '../piezas';
 import { hayWidget } from '../widget';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../services/api';
@@ -84,7 +89,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   const [recEnviando,     setRecEnviando]     = useState(false);
   const [recResultado,    setRecResultado]    = useState(null);
   const recLookupTimer = useRef(null);
-  // the result of a reception stays until the next step is chosen; leaving Recibir clears it
+  // the result of a reception stays until the next step is chosen; leaving Recepción clears it
   useEffect(() => { if (pantalla !== 'recibir') setRecResultado(null); }, [pantalla]);
 
   const { barberos } = useBarberos();
@@ -334,41 +339,14 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
                 <View style={[s.accionAvatar, { backgroundColor: tono(legible(b.color), 0.14) }]}>
                   <Text style={[s.accionLetra, { color: legible(b.color) }]}>{b.letra}</Text>
                 </View>
-                <Text style={[s.accionNom, regBid === b.bid && { color: legible(b.color) }]}>{b.nombre}</Text>
+                <Text maxFontSizeMultiplier={1.1} style={[s.accionNom, regBid === b.bid && { color: legible(b.color) }]}>{b.nombre}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
         <Text style={s.secLbl}>Servicio</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -18, paddingLeft: 18, marginBottom: 16 }}>
-          {SERVICIOS.filter(function(sv) { return sv.id !== 'custom'; }).map(function(sv) {
-            return (
-              <TouchableOpacity key={sv.id}
-                style={{ width: 124, minHeight: 72, justifyContent: 'center', backgroundColor: regSid === sv.id ? tono('gold', 0.12) : COLORS.s2,
-                  borderRadius: 12, borderWidth: 1,
-                  borderColor: regSid === sv.id ? COLORS.gold : COLORS.border,
-                  padding: 12, marginRight: 8, alignItems: 'center' }}
-                onPress={function() { setRegSid(sv.id); }}>
-                <Text style={{ fontSize: 13, color: regSid === sv.id ? COLORS.gold : COLORS.text2,
-                  textAlign: 'center', fontWeight: '500', marginBottom: 4 }}>{sv.nom}</Text>
-                <Text style={{ fontSize: 15, color: regSid === sv.id ? COLORS.gold2 : COLORS.text3,
-                  fontWeight: '600' }}>{'$' + fmt(sv.precio)}</Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity
-            style={{ width: 124, minHeight: 72, justifyContent: 'center', backgroundColor: regSid === 'custom' ? tono('gold', 0.12) : COLORS.s2,
-              borderRadius: 12, borderWidth: 1,
-              borderColor: regSid === 'custom' ? COLORS.gold : COLORS.border,
-              padding: 12, marginRight: 18, alignItems: 'center' }}
-            onPress={function() { setRegSid('custom'); }}>
-            <Text style={{ fontSize: 13, color: regSid === 'custom' ? COLORS.gold : COLORS.text2,
-              textAlign: 'center', fontWeight: '500', marginBottom: 4 }}>Especial</Text>
-            <Text style={{ fontSize: 15, color: COLORS.text3 }}>Libre</Text>
-          </TouchableOpacity>
-        </ScrollView>
+        <ListaServicios servicios={SERVICIOS} elegido={svc} onElegir={(sv) => setRegSid(sv.id)} personalizado />
 
         {regSid === 'custom' && (
           <View style={{ marginBottom: 14 }}>
@@ -451,16 +429,14 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
       }
       return (
         <View style={s.center}>
-          <Ionicons name="checkmark-circle" size={64} color={COLORS.ok} style={{ marginBottom: 12 }} />
+          <Pieza nombre={r.status === 'IN_SERVICE' ? 'visto' : r.resolvedBarberId === 'pool' ? 'reloj' : 'silla-azul'} lado={112} style={{ marginBottom: 12 }} />
           <Text style={{ fontSize: 20, color: COLORS.ok, fontWeight: '600' }}>
             {titulo}
           </Text>
           <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 6, textAlign: 'center', paddingHorizontal: 24 }}>
             {detalle}
           </Text>
-          <TouchableOpacity style={s.recSeguir} onPress={() => onIr('local')} accessibilityRole="button">
-            <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Ver las sillas</Text>
-          </TouchableOpacity>
+          <Boton texto="Ver las sillas" onPress={() => onIr('local')} style={s.recSeguir} />
           <TouchableOpacity style={s.recOtro} onPress={() => setRecResultado(null)} accessibilityRole="button">
             <Text style={{ fontSize: 15, color: COLORS.gold, fontWeight: '700' }}>Recibir a otro cliente</Text>
           </TouchableOpacity>
@@ -505,12 +481,10 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
         <Text style={s.secLbl}>Barbero</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 18 }}>
           <TouchableOpacity
-            style={[s.accionCard, recBid === 'any' && { borderColor: COLORS.gold, backgroundColor: tono('gold', 0.08) }]}
+            style={[s.accionCard, { width: '100%' }, recBid === 'any' && { borderColor: COLORS.gold, backgroundColor: tono('gold', 0.08) }]}
             onPress={function() { setRecBid('any'); }}>
-            <View style={[s.accionAvatar, { backgroundColor: tono('gold', 0.18) }]}>
-              <Text style={[s.accionLetra, { color: COLORS.gold }]}>⚡</Text>
-            </View>
-            <Text style={[s.accionNom, recBid === 'any' && { color: COLORS.gold }]}>Primer disponible</Text>
+            <Pieza nombre="silla-verde" lado={48} style={{ marginHorizontal: -4 }} />
+            <Text maxFontSizeMultiplier={1.1} style={[s.accionNom, recBid === 'any' && { color: COLORS.gold }]}>Primer disponible</Text>
           </TouchableOpacity>
           {barberos.map(function(b) {
             return (
@@ -520,50 +494,23 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
                 <View style={[s.accionAvatar, { backgroundColor: tono(legible(b.color), 0.14) }]}>
                   <Text style={[s.accionLetra, { color: legible(b.color) }]}>{b.letra}</Text>
                 </View>
-                <Text style={[s.accionNom, recBid === b.bid && { color: legible(b.color) }]}>{b.nombre}</Text>
+                <Text maxFontSizeMultiplier={1.1} style={[s.accionNom, recBid === b.bid && { color: legible(b.color) }]}>{b.nombre}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
         <Text style={s.secLbl}>Servicio *</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -18, paddingLeft: 18, marginBottom: 16 }}>
-          {SERVICIOS.filter(function(sv) { return sv.id !== 'custom'; }).map(function(sv) {
-            return (
-              <TouchableOpacity key={sv.id}
-                style={{ width: 124, minHeight: 72, backgroundColor: recSvcNom === sv.nom ? tono('gold', 0.12) : COLORS.s2,
-                  borderRadius: 12, borderWidth: 1,
-                  borderColor: recSvcNom === sv.nom ? COLORS.gold : COLORS.border,
-                  padding: 12, marginRight: 8, alignItems: 'center', justifyContent: 'center' }}
-                onPress={function() {
-                  // service is sent to POST /queue/control/checkin verbatim
-                  // and matched against the servicios catalog server-side by
-                  // exact string — never transform/abbreviate/retype sv.nom,
-                  // it would silently break that match.
-                  setRecSvcNom(sv.nom);
-                }}>
-                <Text style={{ fontSize: 13, color: recSvcNom === sv.nom ? COLORS.gold : COLORS.text2,
-                  textAlign: 'center', fontWeight: '500' }}>{sv.nom}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {/* The name goes to POST /queue/control/checkin verbatim: the server matches it with its catalogue by exact text. "Especial" is not offered here,
+            because a chair can only be charged for a service that has a price in the catalogue. */}
+        <ListaServicios servicios={SERVICIOS} elegido={SERVICIOS.find((sv) => sv.id !== 'custom' && sv.nom === recSvcNom) || null} onElegir={(sv) => setRecSvcNom(sv.nom)} />
 
         <Text style={s.secLbl}>Bebida (opcional)</Text>
         <TextInput style={[s.input, { marginBottom: 20 }]} value={recBebida}
           onChangeText={setRecBebida} placeholder="Ej: Café, agua…"
           placeholderTextColor={COLORS.text3} />
 
-        <TouchableOpacity
-          style={{ backgroundColor: COLORS.gold, borderRadius: 14, padding: 18, alignItems: 'center',
-            opacity: recEnviando ? 0.55 : 1 }}
-          onPress={registrarRecepcion} disabled={recEnviando}>
-          {recEnviando
-            ? <ActivityIndicator color={COLORS.sobre} />
-            : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Recibir al cliente</Text>
-          }
-        </TouchableOpacity>
+        <Boton texto="Recibir al cliente" onPress={registrarRecepcion} disabled={recEnviando} ocupado={recEnviando} />
       </ScrollView>
     );
   };
@@ -690,13 +637,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
             {!val.ok && largo > 0 && <Text style={{ fontSize: 15, color: COLORS.text2, marginTop: 8 }}>{val.mensaje}</Text>}
             {sinCobroMsg && <Text style={{ fontSize: 15, color: COLORS.red, marginTop: 10 }}>{sinCobroMsg.texto}</Text>}
 
-            <TouchableOpacity disabled={!val.ok || sinCobroBusy} onPress={confirmarSinCobro}
-              style={[{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
-                !val.ok && s.apagado, sinCobroBusy && { opacity: 0.55 }]}>
-              {sinCobroBusy
-                ? <ActivityIndicator color={COLORS.sobre} />
-                : <Text style={{ fontSize: 17, color: val.ok ? COLORS.sobre : COLORS.text2, fontWeight: '700' }}>Cerrar sin cobro</Text>}
-            </TouchableOpacity>
+            <Boton texto="Cerrar sin cobro" disabled={!val.ok || sinCobroBusy} falta={!val.ok} ocupado={sinCobroBusy} onPress={confirmarSinCobro} style={{ marginTop: 16 }} />
             <TouchableOpacity disabled={sinCobroBusy} onPress={cerrarSinCobroSheet} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
               <Text style={{ color: COLORS.text3 }}>Volver</Text>
             </TouchableOpacity>
@@ -706,7 +647,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
     );
   };
   const confirmarCobro = async () => {
-    if (!cobro || cobroBusy) return;                 // a second tap while the first is in flight does nothing
+    if (!cobro || cobroBusy || cobro.hecho) return;  // a second tap while the first is in flight does nothing
     const { barbero, entry } = cobro;
     if (!barbero || !barbero.bid) { setCobroMsg({ texto: 'No encuentro al barbero de este servicio. Revisa la silla.' }); return; }
     if (!entry.id) { setCobroMsg({ texto: 'Falta el ID del servicio. Actualiza la pantalla antes de cobrar.' }); return; }
@@ -717,8 +658,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
     const res = await enviarCobro(fetchAutenticado, { queue_id: entry.id, bid: barbero.bid, pago: cobroPago, propina });
     setCobroBusy(false);
     if (res.estado === 'ok') {
-      setCobro(null);
-      Alert.alert('Cobro registrado', est.resumen.textoMonto + ' · barbero ' + est.resumen.textoBarbero + '. La silla queda libre.');
+      setCobro({ barbero, entry, hecho: est.resumen });   // the same sheet says it is done (it was a system notice): still one tap to go on
     } else {
       setCobroMsg({ texto: res.mensaje });
     }
@@ -727,6 +667,21 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   const renderCobroSheet = () => {
     if (!cobro) return null;
     const { entry } = cobro;
+    if (cobro.hecho) return (
+      <Modal visible transparent animationType="slide" onRequestClose={cerrarCobro}>
+        <View style={{ flex: 1, backgroundColor: COLORS.velo, justifyContent: 'flex-end' }}>
+          <View style={[s.hojaCobro, { alignItems: 'center' }]}>
+            <Pieza nombre="visto" lado={120} />
+            <Text style={{ fontSize: 26, color: COLORS.ok, fontWeight: '700', marginTop: 8 }}>Cobro registrado</Text>
+            <Text style={{ fontSize: 17, color: COLORS.text, marginTop: 8, textAlign: 'center' }}>
+              <Text style={{ fontWeight: '700' }}>{cobro.hecho.textoMonto}</Text>, y {cobro.hecho.textoBarbero} para {cobro.barbero.nombre}
+            </Text>
+            <Text style={{ fontSize: 15, color: COLORS.text2, marginTop: 4, marginBottom: 18 }}>La silla queda libre.</Text>
+            <Boton texto="Listo" onPress={cerrarCobro} style={{ alignSelf: 'stretch' }} />
+          </View>
+        </View>
+      </Modal>
+    );
     const propina = propinaCalculada(cobroPropinaModo, precioDelServicio(catalogo, entry.service) || 0, cobroOtro);
     const est = estadoCobro({ catalogo, servicio: entry.service, pago: cobroPago, propina, busy: cobroBusy });
     const fila = (etq, val, color) => (
@@ -754,8 +709,10 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
               {est.metodos.length === 0
                 ? <Text style={{ fontSize: 15, color: COLORS.text3 }}>{catalogo && catalogo.cargando ? 'Cargando métodos de pago…' : 'Sin métodos de pago configurados.'}</Text>
-                : est.metodos.map((m) => chip(cobroPago === m.clave, () => setCobroPago(m.clave),
-                    m.label))}
+                : est.metodos.map((m) => (
+                  <Loseta key={m.clave} pieza={piezaPago(m.clave)} texto={m.etiqueta} elegida={cobroPago === m.clave} disabled={cobroBusy}
+                    onPress={() => setCobroPago(m.clave)} style={s.metodo} />
+                ))}
             </View>
 
             <Text style={s.cardTitle}>Propina</Text>
@@ -787,13 +744,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
             {est.motivo && est.resumen && <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 10 }}>{est.motivo}</Text>}
             {cobroMsg && <Text style={{ fontSize: 15, color: COLORS.red, marginTop: 12 }}>{cobroMsg.texto}</Text>}
 
-            <TouchableOpacity disabled={!est.puedeConfirmar || cobroBusy} onPress={confirmarCobro}
-              style={[{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
-                !est.puedeConfirmar && s.apagado, cobroBusy && { opacity: 0.55 }]}>
-              {cobroBusy
-                ? <ActivityIndicator color={COLORS.sobre} />
-                : <Text style={{ fontSize: 17, color: est.puedeConfirmar ? COLORS.sobre : COLORS.text2, fontWeight: '700' }}>Confirmar cobro</Text>}
-            </TouchableOpacity>
+            <Boton texto="Confirmar cobro" disabled={!est.puedeConfirmar || cobroBusy} falta={!est.puedeConfirmar && !cobroBusy} ocupado={cobroBusy} onPress={confirmarCobro} style={{ marginTop: 16 }} />
             <TouchableOpacity disabled={cobroBusy} onPress={cerrarCobro} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
               <Text style={{ color: COLORS.text3 }}>Cancelar</Text>
             </TouchableOpacity>
@@ -830,18 +781,12 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
         return (
           <View key={b.first_name + '-' + b.order} style={s.silla}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text numberOfLines={1} style={{ fontSize: 20, color: COLORS.text, fontWeight: '700' }}>
+              <Pieza nombre={piezaSilla(b.state)} lado={80} style={s.sillaFoto} />
+              <View style={{ flex: 1 }}>
+              <View style={s.sillaCabeza}>
+                <Text numberOfLines={1} style={{ flex: 1, fontSize: 20, color: COLORS.text, fontWeight: '700' }}>
                   {b.first_name}
                 </Text>
-                <View style={[s.sillaEstado, b.state === 'cortando' && { backgroundColor: COLORS.oroFondo },
-                  (b.state === 'siguiente' || b.state === 'disponible') && { backgroundColor: tono('ok', 0.12) }]}>
-                  <Text style={{ fontSize: 15, fontWeight: '700',
-                    color: b.state === 'cortando' ? COLORS.oro : (b.state === 'siguiente' || b.state === 'disponible') ? COLORS.ok : COLORS.text2 }}>
-                    {etiquetaSilla(b)}
-                  </Text>
-                </View>
-              </View>
               {puedeAccion && (
               <TouchableOpacity
                 disabled={!cola || ocupado}
@@ -852,22 +797,27 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
                   : <Text style={{ fontSize: 15, color: COLORS.gold, fontWeight: '700' }}>{ausente ? 'Volvió' : 'Salió'}</Text>}
               </TouchableOpacity>
               )}
+              </View>
+                <View style={[s.sillaEstado, b.state === 'cortando' && { backgroundColor: COLORS.oroFondo }, b.state === 'espera' && { backgroundColor: tono('blue', 0.12) },
+                  (b.state === 'siguiente' || b.state === 'disponible') && { backgroundColor: tono('ok', 0.12) }]}>
+                  <Text style={{ fontSize: 15, fontWeight: '700',
+                    color: b.state === 'cortando' ? COLORS.oro : b.state === 'espera' ? COLORS.blue : (b.state === 'siguiente' || b.state === 'disponible') ? COLORS.ok : COLORS.text2 }}>
+                    {etiquetaSilla(b)}
+                  </Text>
+                </View>
+              </View>
             </View>
             {(esperan[b.bid] || []).length > 0 && (() => {
               const cola = esperan[b.bid], sigue = cola[0];
               const puede = !enServicio[b.bid] && b.state !== 'cortando' && b.status === 'en_turno';
               return (
-                <View style={{ marginTop: 10 }}>
+                <View style={{ marginTop: 6 }}>
                   <Text style={{ fontSize: 15, color: COLORS.text2 }}>
                     Sigue <Text style={{ color: COLORS.text, fontWeight: '700' }}>{sigue.client_name}</Text>{cola.length > 1 ? ' y ' + (cola.length - 1) + ' más' : ', ' + sigue.service}
                   </Text>
                   {puede && (
-                    <TouchableOpacity disabled={iniciando !== null} onPress={() => iniciarSiguiente(b.bid, sigue)} accessibilityRole="button"
-                      style={[s.sillaIniciar, iniciando !== null && { opacity: 0.5 }]}>
-                      {iniciando === sigue.queue_id
-                        ? <ActivityIndicator color={COLORS.sobre} />
-                        : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }} numberOfLines={1}>Iniciar a {(sigue.client_name || 'cliente').split(' ')[0]}</Text>}
-                    </TouchableOpacity>
+                    <Boton texto={'Iniciar a ' + (sigue.client_name || 'cliente').split(' ')[0]} alto={48} disabled={iniciando !== null} ocupado={iniciando === sigue.queue_id}
+                      onPress={() => iniciarSiguiente(b.bid, sigue)} style={{ marginTop: 8 }} />
                   )}
                 </View>
               );
@@ -882,12 +832,9 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
               const listo = !!id && (b.queue_id == null || b.queue_id === id);
               const motivo = !enCurso ? 'Actualiza la pantalla' : (!id ? 'Sin ID del servicio: actualiza la pantalla' : (!listo ? 'Actualiza la pantalla' : null));
               return (
-                <View style={{ marginTop: 12 }}>
+                <View style={{ marginTop: 8 }}>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <TouchableOpacity disabled={!listo} onPress={() => abrirCobro(barb, { ...enCurso, id })}
-                      style={[s.sillaCobrar, { opacity: listo ? 1 : 0.4 }]}>
-                      <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Cobrar</Text>
-                    </TouchableOpacity>
+                    <Boton texto="Cobrar" alto={48} disabled={!listo} onPress={() => abrirCobro(barb, { ...enCurso, id })} style={{ flex: 1 }} />
                     <TouchableOpacity disabled={!listo} onPress={() => abrirSinCobro(barb, { ...enCurso, id })}
                       style={{ minHeight: 48, paddingHorizontal: 8, justifyContent: 'center', opacity: listo ? 1 : 0.4 }}>
                       <Text style={{ fontSize: 15, color: COLORS.text2, textDecorationLine: 'underline' }}>Cerrar sin cobro</Text>
@@ -990,6 +937,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
           )}
           {todasCitas.length === 0 && (
             <View style={s.empty}>
+              <Pieza nombre="calendario" lado={112} style={{ marginBottom: 12 }} />
               <Text style={s.emptyTxt}>Sin citas agendadas hoy</Text>
             </View>
           )}
@@ -1086,11 +1034,11 @@ const s = hoja(() => ({
 
   // Two per row: the old flex:1 row squeezed 4-5 cards into ~60px each and broke names mid-word
   accionCard: { width: '48%', flexGrow: 0, marginBottom: 8, backgroundColor: COLORS.s2, borderRadius: 14,
-    borderWidth: 1, borderColor: COLORS.border, padding: 14, alignItems: 'center' },
-  accionAvatar: { width: 48, height: 48, borderRadius: 24,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+    borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, minHeight: 64, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  accionAvatar: { width: 44, height: 44, borderRadius: 22,
+    alignItems: 'center', justifyContent: 'center' },
   accionLetra: { fontSize: 20, fontWeight: '700' },
-  accionNom:  { fontSize: 15, color: COLORS.text, fontWeight: '600', textAlign: 'center' },
+  accionNom:  { fontSize: 15, color: COLORS.text, fontWeight: '600', flex: 1 },
 
 
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between',
@@ -1108,20 +1056,23 @@ const s = hoja(() => ({
     borderColor: COLORS.border },
   btnBarberoAccTxt: { fontSize: 13, color: COLORS.text2, fontWeight: '600' },
 
-  silla:       { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 10 },
-  sillaEstado: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6, marginLeft: -2, backgroundColor: COLORS.s3 },
+  silla:       { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10, marginBottom: 8 },
+  sillaFoto:   { marginLeft: -8, marginRight: 6, marginVertical: -4 },
+  sillaCabeza: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -2 },
+  sillaEstado: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 3, marginLeft: -2, backgroundColor: COLORS.s3 },
   sillaBtn:    { borderWidth: 1.5, borderColor: COLORS.gold, borderRadius: 12, minHeight: 48, minWidth: 84, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  recSeguir: { minHeight: 52, alignSelf: 'stretch', marginHorizontal: 28, marginTop: 24, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
+  recSeguir: { alignSelf: 'stretch', marginHorizontal: 28, marginTop: 24 },
   recOtro: { minHeight: 48, alignSelf: 'stretch', marginHorizontal: 28, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
-  sillaIniciar: { minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center', marginTop: 10, paddingHorizontal: 12 },
-  sillaCobrar: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
+
+  metodo:    { flexGrow: 1, flexBasis: 96 * Math.max(1, PixelRatio.getFontScale()), minHeight: 92 },   // three in a row; two when the phone's text is large
+  hojaCobro: { backgroundColor: COLORS.s1, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 },
 
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18 },
   cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
   // The day on top of Local
-  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 16, paddingVertical: 10, marginBottom: 12 },
+  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 10 },
   diaLbl:   { fontSize: 13, color: COLORS.text2 },
   diaVal:   { fontSize: 26, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginVertical: 2 },
 

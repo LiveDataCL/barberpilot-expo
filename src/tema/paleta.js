@@ -13,6 +13,7 @@ export const PALETAS = {
     oro: '#7a4a00', oroFondo: '#fff1d2', oroBorde: '#d99a2b',   // "happening now / look here": in the chair, next, coming up
     rojoFondo: '#fde8e6',
     barra: '#ffffff', velo: 'rgba(16,32,27,.55)',
+    canto: '#06372a', brillo: 'rgba(255,255,255,.22)', filo: '#b7c6be',   // volume: edge under a main button, light on it, edge under a card
   },
   oscura: {
     bg: '#101715', s1: '#1a2421', s2: '#1f2b27', s3: '#2a3833',
@@ -24,6 +25,7 @@ export const PALETAS = {
     oro: '#ffcf70', oroFondo: '#3d3214', oroBorde: '#a8792a',
     rojoFondo: '#43211f',
     barra: '#1a2421', velo: 'rgba(0,0,0,.72)',
+    canto: '#9c6a14', brillo: 'rgba(255,255,255,.35)', filo: '#0a0f0d',
   },
 };
 export const TEMA_INICIAL = 'clara';
