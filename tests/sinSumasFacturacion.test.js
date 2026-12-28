@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { resumirVentas } from '../src/services/ganancias.js';
 
 const leer = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
@@ -21,30 +22,26 @@ test('Progreso: the billed total (facturado) is not read or stored by the screen
   assert.equal(/Ingresos/.test(src), false, 'no "Ingresos" label left on the barber card (variation, table)');
 });
 
-test('Perfil: the per-method amounts are earnings (bb + propina); no billed sum is kept or shown', () => {
-  const src = leer('src/screens/ConfigScreen.js');
-  assert.match(src, /porPago\[r\.pago\]\.gan \+= \(r\.bb \|\| 0\) \+ \(r\.propina \|\| 0\);/);
-  assert.match(src, /\{v\.n\} svc · \$\{fmt\(v\.gan\)\}/, 'the shown amount is the earnings');
-  assert.equal(/v\.fact|fact:/.test(src.replace(/const fact = regs\.reduce[^\n]*\n/, '')), false, 'no billed field stored or shown');
-  assert.match(src, /\{pct\}% de tus ganancias/);
-  assert.match(src, /statLbl\}>Ganancias<|statLbl">Ganancias</, 'the stat label reads "Ganancias"');
+test('Ganancias: every figure is earnings (bb + propina); no billed sum is kept or shown', () => {
+  const src = leer('src/screens/GananciasScreen.js');
+  assert.match(src, /\$\{fmt\(v\.gan\)\}/, 'the amount per method is the earnings');
+  assert.match(src, /% de tus ganancias/);
+  assert.equal(/\bfact\b|facturado|r\.precio/.test(src), false, 'no billed figure on the screen');
+  assert.match(leer('src/screens/MetaBanner.js'), /Mis ganancias/);
+  const r = resumirVentas([{ snom: 'Corte', precio: 12000, bb: 6000, propina: 1000, pago: 'efectivo', hora: '10:30' }]);
+  assert.deepEqual(Object.keys(r).filter((k) => /fact|cobrado|total/i.test(k)), [], 'the summary has no billed total');
 });
 
-test('Mi Mes, Cobrar, Hoy and Tendencias: the displayed sums are earnings (bb + propina), not billed', () => {
-  const liq = leer('src/screens/LiquidacionScreen.js');
-  assert.match(liq, /const monto = \(r\.bb \|\| 0\) \+ \(r\.propina \|\| 0\);/);
-  const hoy = leer('src/screens/HoyScreen.js');
-  assert.match(hoy, /const bb\s+= regs\.reduce\(\(a,r\) => a\+\(r\.bb\|\|0\)\+\(r\.propina\|\|0\), 0\);/);
+test('Tendencias: the displayed sums are earnings (bb + propina), not billed', () => {
   const ten = leer('src/screens/TendenciasScreen.js');
   assert.match(ten, /const ingreso = \(reg\.bb \|\| 0\) \+ \(reg\.propina \|\| 0\);/);
   assert.match(ten, /Ganancias por hora/);
 });
 
-test('Hoy, Mi Mes, Cobrar and Cola: the billed total is never rendered (it feeds only the ticket average or nothing)', () => {
-  for (const f of ['src/screens/HoyScreen.js', 'src/screens/MesScreen.js', 'src/screens/LiquidacionScreen.js', 'src/screens/ColaScreen.js']) {
-    const src = leer(f);
-    assert.equal(/\{[^}]*\bfact\b[^}]*\}/.test(src), false, f + ' renders no billed value');
-  }
+test('Ahora: the billed total is not read by the screen; the notification gets the earnings', () => {
+  const src = leer('src/screens/ColaScreen.js');
+  assert.equal(/facturado/.test(src), false);
+  assert.match(src, /updateDayNotification\(barbero, r\.n, null, r\.ganado\);/);
 });
 
 test('the payment sheet (shown only to barber sessions, from Cola) has no "Negocio" shop-share row', () => {

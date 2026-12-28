@@ -14,7 +14,12 @@ async function ensureChannel() {
   });
 }
 
+let ultimo = null;   // the last figures shown: a refresh with the same ones does not notify again
+
 export async function updateDayNotification(barbero, n, factura, cobra) {
+  const cifras = barbero.bid + '|' + n + '|' + Math.round(cobra) + '|' + new Date().toDateString();
+  if (cifras === ultimo) return;
+  ultimo = cifras;
   try {
     await ensureChannel();
     await Notifications.cancelScheduledNotificationAsync(NOTIF_ID).catch(() => {});

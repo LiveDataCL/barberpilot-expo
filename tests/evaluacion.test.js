@@ -234,7 +234,6 @@ test('the time label uses hh:mm', () => {
 
 // ── the screen: read the source (no React Native runtime here) ──
 const pantalla = fs.readFileSync(new URL('../src/components/MiEvaluacion.js', import.meta.url), 'utf8');
-const config = fs.readFileSync(new URL('../src/screens/ConfigScreen.js', import.meta.url), 'utf8');
 const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 
 test('the screen asks for one endpoint, with the session, and no month or barber parameter', () => {
@@ -248,8 +247,7 @@ test('the screen has no month selector, picker or modal', () => {
 });
 
 test('the Mi evaluación tab is offered only to barber sessions (the master-PIN admin never sees it)', () => {
-  assert.match(config, /const puedeEvaluacion = !!barbero && barbero\.rol === 'barbero';/);
-  assert.match(config, /if \(puedeEvaluacion && vista === 'evaluacion'\)/);
+  assert.match(app, /NAV\.barbero\.tabs\.filter\(\(t\) => t\.id !== 'evaluacion' \|\| usuario\.rol === 'barbero'\)/);
 });
 
 test('the cached answer of the barber is cleared on logout', () => {

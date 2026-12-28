@@ -35,7 +35,6 @@ for (const rel of archivos) {
 // And the calls this change moved are really on fetchAutenticado.
 const debe = {
   'src/screens/AdminScreen.js': ["fetchAutenticado('/queue/control/checkin'", "fetchAutenticado('/push/test'"],
-  'src/screens/ConfigScreen.js': ["fetchAutenticado('/push/test'"],
   'App.js': ["'/push/token'"],
   'src/screens/RegistrarScreen.js': ["fetchAutenticado('/clientes'", 'fetchAutenticado(`/registros/${regId}/cliente`'],
 };

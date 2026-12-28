@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { View, Image, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, Alert, AppState } from 'react-native';
+import { View, Image, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, AppState } from 'react-native';
 import { Text, hoja, tono, legible, temaActual, alCambiarTema } from './src/tema';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Feather } from '@expo/vector-icons';
 import { useFonts,
   Montserrat_400Regular,
   Montserrat_500Medium,
@@ -21,17 +20,22 @@ import { registrarWidget, actualizarWidget } from './src/widget';
 import LoginScreen       from './src/screens/LoginScreen';
 import { onSesionExpirada, fetchAutenticado } from './src/services/api';
 import SetupPinScreen    from './src/screens/SetupPinScreen';
-import HoyScreen         from './src/screens/HoyScreen';
+import GananciasScreen   from './src/screens/GananciasScreen';
 import RegistrarScreen   from './src/screens/RegistrarScreen';
-import MesScreen         from './src/screens/MesScreen';
-import ProgresoScreen    from './src/screens/ProgresoScreen';
-import LiquidacionScreen from './src/screens/LiquidacionScreen';
 import ConfigScreen      from './src/screens/ConfigScreen';
 import AdminScreen       from './src/screens/AdminScreen';
 import SocioScreen       from './src/screens/SocioScreen';
 import TendenciasScreen  from './src/screens/TendenciasScreen';
 import AvatarScreen      from './src/screens/AvatarScreen';
 import ColaScreen        from './src/screens/ColaScreen';
+import BarraAbajo        from './src/components/BarraAbajo';
+import BotonSalir        from './src/components/BotonSalir';
+import CambiarPin        from './src/components/CambiarPin';
+import LimiteEvaluacion  from './src/components/LimiteEvaluacion';
+import MiEvaluacion      from './src/components/MiEvaluacion';
+import Volver            from './src/components/Volver';
+import useAtras          from './src/hooks/useAtras';
+import { NAV, pantallaDe, pestanaDe, atras } from './src/navegacion';
 
 // ─── CATÁLOGO/META: GET /config/negocio ────────────────────────
 // Mapea la respuesta del servidor al formato local {id, nom, precio} usado
@@ -55,16 +59,6 @@ Notifications.setNotificationHandler({
 
 // Home screen widget (Android, admin's phone): the background handler must exist as soon as the bundle loads.
 registrarWidget();
-
-const TABS_BARBERO = [
-  { id: 'hoy',        label: 'Hoy',       icon: 'scissors'    },
-  { id: 'cola',       label: 'Cola',      icon: 'users'       },
-  { id: 'registrar',  label: 'Nuevo',     icon: 'plus-circle' },
-  { id: 'mes',        label: 'Mi Mes',    icon: 'bar-chart-2' },
-  { id: 'tendencias', label: 'Tend.',     accesible: 'Tendencias', icon: 'trending-up' },
-  { id: 'cobrar',     label: 'Cobrar',    icon: 'dollar-sign' },
-  { id: 'config',     label: 'Perfil',    accesible: 'Mi perfil',  icon: 'user'        },
-];
 
 async function registrarPushToken(bid) {
   const log = ['bid: ' + bid, 'OS: ' + Platform.OS, 'isDevice: ' + Device.isDevice];
@@ -143,25 +137,12 @@ async function registrarPushToken(bid) {
   }
 }
 
-// Leaving the session is asked first: the button is one tap away from everything else.
-function BotonSalir({ onSalir }) {
-  return (
-    <TouchableOpacity style={s.logoutBtn} accessibilityRole="button" accessibilityLabel="Cerrar sesión"
-      onPress={() => Alert.alert('Cerrar sesión', '¿Seguro que quieres salir?', [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Salir', style: 'destructive', onPress: onSalir },
-      ])}>
-      <Feather name="log-out" size={22} color={COLORS.text2} />
-    </TouchableOpacity>
-  );
-}
-
 export default function App() {
   const [usuario,      setUsuario]      = useState(null);
   const [pinAdminInicial, setPinAdminInicial] = useState(false);
   const [setupPin,     setSetupPin]     = useState(null); // { perfil, loginPin } when pin_set=false
   const [authReady,    setAuthReady]    = useState(false);
-  const [tab,          setTab]          = useState('hoy');
+  const [destino,      setDestino]      = useState(null);   // the screen asked for; null = the first tab of the role
   const [showAvatar,   setShowAvatar]   = useState(false);
   // Catálogo de servicios + meta desde GET /config/negocio. cargando=true
   // hasta que el PRIMER intento de fetch desde el lanzamiento de la app se
@@ -244,7 +225,8 @@ export default function App() {
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data;
-      if (data?.screen === 'Agenda') setTab('cola');
+      // admin: the Agenda tab; a barber has no such tab and lands on Ahora, where his queue and his appointments are
+      if (data?.screen === 'Agenda') { setShowAvatar(false); setDestino('agenda'); }
     });
     return () => sub.remove();
   }, []);
@@ -361,10 +343,21 @@ export default function App() {
     if (usuario?.bid) borrarCache(usuario.bid);
     setUsuario(null);
     setSetupPin(null);
-    setTab('hoy');
+    setDestino(null);
+    setShowAvatar(false);
     setAvatarImage(null);
     setAvatarEmoji(null);
   };
+
+  const rolNav = !usuario || usuario.rol === 'socio' ? null : usuario.rol === 'admin' ? 'admin' : 'barbero';
+  const pantalla = rolNav && pantallaDe(rolNav, destino);
+  const volver = () => {
+    if (showAvatar) { setShowAvatar(false); return true; }
+    const a = rolNav && !setupPin ? atras(rolNav, pantalla) : null;
+    if (a) setDestino(a);
+    return !!a;
+  };
+  useAtras(volver);
 
   if (!fontsLoaded || !authReady) {
     return (
@@ -412,9 +405,8 @@ export default function App() {
                 <Text style={s.hdrName}>Administrador</Text>
                 <Text style={s.hdrSub}>Salón Men, acceso total</Text>
               </View>
-              <BotonSalir onSalir={logout} />
             </View>
-            <AdminScreen key={tema} onLogout={logout} catalogo={catalogo} />
+            <AdminScreen key={tema} pantalla={pantalla} onIr={setDestino} onLogout={logout} catalogo={catalogo} />
           </SafeAreaView>
         </SafeAreaProvider>
       </GestureHandlerRootView>
@@ -446,16 +438,18 @@ export default function App() {
   }
 
   // BARBERO
+  const dentro = NAV.barbero.dentro[pantalla];
+  // Mi evaluación is only for barber sessions (the master PIN never sees it)
+  const tabs = NAV.barbero.tabs.filter((t) => t.id !== 'evaluacion' || usuario.rol === 'barbero');
   const renderScreen = () => {
-    switch (tab) {
-      case 'hoy':        return <HoyScreen        barbero={usuario} catalogo={catalogo} />;
-      case 'cola':       return <ColaScreen        barbero={usuario} catalogo={catalogo} />;
-      case 'registrar':  return <RegistrarScreen   barbero={usuario} catalogo={catalogo} />;
-      case 'mes':        return <MesScreen         barbero={usuario} catalogo={catalogo} />;
+    switch (pantalla) {
+      case 'ganancias':  return <GananciasScreen   barbero={usuario} catalogo={catalogo} onVerTendencias={() => setDestino('tendencias')} />;
       case 'tendencias': return <TendenciasScreen  barbero={usuario} />;
-      case 'cobrar':     return <LiquidacionScreen barbero={usuario} catalogo={catalogo} />;
-      case 'config':     return <ConfigScreen      barbero={usuario} onLogout={logout} catalogo={catalogo} />;
-      default:           return <HoyScreen         barbero={usuario} catalogo={catalogo} />;
+      case 'registrar':  return <RegistrarScreen   barbero={usuario} catalogo={catalogo} />;
+      case 'evaluacion': return <LimiteEvaluacion><MiEvaluacion barbero={usuario} /></LimiteEvaluacion>;
+      case 'perfil':     return <ConfigScreen      onLogout={logout} onAvatar={() => setShowAvatar(true)} onPin={() => setDestino('pin')} />;
+      case 'pin':        return <CambiarPin />;
+      default:           return <ColaScreen        barbero={usuario} catalogo={catalogo} onVerGanancias={() => setDestino('ganancias')} />;
     }
   };
 
@@ -479,7 +473,6 @@ export default function App() {
               <Text style={s.hdrName}>{usuario.nombre}</Text>
               <Text style={s.hdrSub}>Salón Men</Text>
             </View>
-            <BotonSalir onSalir={logout} />
           </View>
           {IS_STAGING && (
             <View style={s.stagingBanner}>
@@ -495,7 +488,10 @@ export default function App() {
               </Text>
             </View>
           )}
-          <View key={tema} style={{ flex: 1 }}>{renderScreen()}</View>
+          <View key={tema} style={{ flex: 1 }}>
+            {dentro && <Volver titulo={dentro.titulo} onVolver={volver} />}
+            {renderScreen()}
+          </View>
 
           {/* Modal Avatar */}
           {showAvatar && (
@@ -510,24 +506,7 @@ export default function App() {
             </View>
           )}
 
-          <SafeAreaView edges={['bottom']} style={s.nav}>
-            {TABS_BARBERO.map(t => {
-              const active = tab === t.id;
-              const color = active ? COLORS.gold : COLORS.text3;
-              return (
-                <TouchableOpacity key={t.id} style={s.navBtn}
-                  onPress={() => setTab(t.id)} activeOpacity={0.7}
-                  accessibilityRole="tab" accessibilityLabel={t.accesible || t.label}
-                  accessibilityState={{ selected: active }}>
-                  {active && <View style={[s.navBar, { backgroundColor: COLORS.gold }]} />}
-                  <Feather name={t.icon} size={20} color={color} />
-                  <Text style={[s.navLabel, active && { color: COLORS.gold, fontFamily: 'Montserrat_700Bold' }]} numberOfLines={1}>
-                    {t.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </SafeAreaView>
+          <BarraAbajo tabs={tabs} activa={pestanaDe('barbero', pantalla)} onIr={setDestino} />
         </SafeAreaView>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -546,15 +525,6 @@ const s = hoja(() => ({
   avatarLetra:{ fontSize: 17, fontFamily: 'Montserrat_700Bold' },
   hdrName:  { fontSize: 20, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
   hdrSub:   { fontSize: 13, color: COLORS.gold, marginTop: 1, fontFamily: 'Montserrat_400Regular' },
-  logoutBtn:{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
-  nav:      { backgroundColor: COLORS.barra, borderTopWidth: 1,
-    borderTopColor: COLORS.border, flexDirection: 'row' },
-  navBtn:   { flex: 1, alignItems: 'center', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 2,
-    position: 'relative' },
-  navBar:   { position: 'absolute', top: 0, left: '25%', right: '25%',
-    height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
-  // no uppercase, no wide spacing; 13 is the smallest text in the App; no fixed height (the label may need the room for font scale)
-  navLabel: { fontSize: 13, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_500Medium' },
   stagingBanner:    { backgroundColor: '#7c3aed', paddingVertical: 3, alignItems: 'center' },
   stagingBannerTxt: { color: '#ffffff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
   staleBanner:      { backgroundColor: COLORS.oroFondo, paddingVertical: 5, paddingHorizontal: 12, alignItems: 'center' },

@@ -31,3 +31,18 @@ export const notaDe = (meta) => {
   if (meta.origen === 'legado') return 'registrada desde el panel anterior';
   return 'marcada a las ' + meta.hora_servidor + ' por ' + meta.por;
 };
+
+// "Marcar entrada" turns into "Marcar salida" on the same button: a second tap right after must not close the day by accident.
+// Minutes since the entry when they are fewer than 30; null when there is nothing to ask.
+export const salidaMuyPronto = (entrada, ahora) => {
+  if (!RE_HHMM.test(entrada || '') || !RE_HHMM.test(ahora || '')) return null;
+  const m = minutos(ahora) - minutos(entrada);
+  return m >= 0 && m < 30 ? m : null;
+};
+
+// The line under each name in Horario.
+export const estadoDelDia = (b) => {
+  if (!b.entrada) return b.salida ? 'Falta la entrada. Salió a las ' + b.salida : 'Sin entrada todavía';
+  if (!b.salida) return 'Entró a las ' + b.entrada;
+  return 'De ' + b.entrada + ' a ' + b.salida + ', ' + jornadaTexto(b.entrada, b.salida);
+};

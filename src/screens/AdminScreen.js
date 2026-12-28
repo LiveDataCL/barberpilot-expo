@@ -3,11 +3,18 @@ import {
   View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Dimensions, Modal,
 } from 'react-native';
 import { Text, TextInput, hoja, tono, legible } from '../tema';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { COLORS, fmt, hoy, diaTexto, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
 import SelectorTema from '../components/SelectorTema';
 import TarjetaWidget from '../components/TarjetaWidget';
+import Huellas from '../components/Huellas';
+import Opcion from '../components/Opcion';
+import Volver from '../components/Volver';
+import BarraAbajo from '../components/BarraAbajo';
+import { preguntarSalir } from '../components/BotonSalir';
+import { NAV, pestanaDe } from '../navegacion';
+import { hayWidget } from '../widget';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
@@ -36,16 +43,8 @@ function formatUltimaVisitaRelativa(fechaStr) {
     : 'hace ' + Math.floor(days / 30) + 'mes';
 }
 
-const TABS_ADMIN = [
-  { id: 'resumen',    label: 'Resumen',   icon: 'stats-chart-outline' },
-  { id: 'recepcion',  label: 'Recepción', icon: 'notifications-outline' },
-  { id: 'sillas',     label: 'Sillas',    icon: 'cut-outline' },
-  { id: 'registrar',  label: 'Registrar', icon: 'add-circle-outline' },
-  { id: 'horario',    label: 'Horario',   icon: 'time-outline' },
-  { id: 'agenda',     label: 'Agenda',    icon: 'calendar-outline' },
-];
-
-export default function AdminScreen({ onLogout, catalogo }) {
+// `pantalla` and `onIr` come from App.js (src/navegacion.js): the open tab survives a change of colors and answers Android's back button.
+export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   // Live catalog when available; SERVICIOS_FALLBACK only as last resort.
   const SERVICIOS = (catalogo?.servicios && catalogo.servicios.length > 0) ? catalogo.servicios : SERVICIOS_FALLBACK;
   const preciosCargando = !catalogo || catalogo.cargando === true;
@@ -53,7 +52,6 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const [sillas, setSillas] = useState(null);
   const [sillasErr, setSillasErr] = useState(null);
   const [sillasBusy, setSillasBusy] = useState(null);
-  const [tab, setTab]             = useState('resumen');
   const [resumen, setResumen]     = useState(null);
   const [regsHoy, setRegsHoy]     = useState([]);
   const [loading, setLoading]     = useState(true);
@@ -282,6 +280,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
       setRecTel(''); setRecNombre(''); setRecBid(null); setRecSvcNom(null); setRecBebida('');
       setRecUltimaVisita(null);
       setTimeout(() => setRecResultado(null), 2500);
+      cargar(true);   // Local shows the new client right away
     } catch (e) {
       Alert.alert('Error de conexión', e.message || '');
     }
@@ -778,6 +777,14 @@ export default function AdminScreen({ onLogout, catalogo }) {
         onRefresh={() => { setRefreshing(true); cargar(true); }}
         tintColor={COLORS.gold} colors={[COLORS.gold]} />}
       contentContainerStyle={s.content}>
+      <TouchableOpacity style={s.dia} onPress={() => onIr('resumen')} accessibilityRole="button" accessibilityLabel="Ver el resumen del día por barbero">
+        <View style={{ flex: 1 }}>
+          <Text style={s.diaLbl}>{diaTexto(hoy())}</Text>
+          <Text style={s.diaVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(resumen?.hoy?.facturado || 0)}</Text>
+          <Text style={s.diaLbl}>{(resumen?.hoy?.servicios || 0) === 1 ? '1 servicio' : (resumen?.hoy?.servicios || 0) + ' servicios'}, ${fmt(resumen?.hoy?.total_barberos || 0)} a barberos</Text>
+        </View>
+        <Feather name="chevron-right" size={24} color={COLORS.text3} />
+      </TouchableOpacity>
       <Text style={s.secLbl}>Sillas ahora</Text>
       {sillasErr && (
         <Text style={{ fontSize: 13, color: COLORS.red, marginBottom: 12 }}>
@@ -893,31 +900,19 @@ export default function AdminScreen({ onLogout, catalogo }) {
           );
         })}
 
-        {/* Accesos rápidos a tabs */}
-        <Text style={[s.secLbl, { marginTop: 20 }]}>Accesos rápidos</Text>
-        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
-          {[
-            { id: 'registrar', label: 'Registrar', icon: '➕', color: COLORS.gold },
-            { id: 'horario',   label: 'Horario',   icon: '🕘', color: COLORS.text2 },
-          ].map(item => (
-            <TouchableOpacity key={item.id}
-              style={{ flex: 1, minWidth: '45%', backgroundColor: COLORS.s2,
-                borderRadius: 14, borderWidth: 1, borderColor: COLORS.border,
-                padding: 16, alignItems: 'center', gap: 6 }}
-              onPress={() => setTab(item.id)}>
-              <Text style={{ fontSize: 26 }}>{item.icon}</Text>
-              <Text style={{ fontSize: 13, color: item.color, fontWeight: '600',
-                textAlign: 'center' }}>{item.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <SelectorTema />
-        <TarjetaWidget />
-
       </View>
     </ScrollView>
   );
 
+  const renderMas = () => (
+    <ScrollView style={s.scroll} contentContainerStyle={s.content}>
+      <Opcion icono="plus-circle" titulo="Registrar una venta" detalle="Un servicio que no pasó por una silla" onPress={() => onIr('registrar')} />
+      {hayWidget() && <Opcion icono="smartphone" titulo="Widget de este teléfono" detalle="El resumen del día en tu pantalla de inicio" onPress={() => onIr('widget')} />}
+      <Opcion icono="shield" titulo="Equipos con huella" detalle="Quién entra como administrador sin PIN" onPress={() => onIr('huellas')} />
+      <View style={{ marginBottom: 24 }}><SelectorTema /></View>
+      <Opcion icono="log-out" titulo="Cerrar sesión" peligro onPress={() => preguntarSalir(onLogout)} />
+    </ScrollView>
+  );
 
   const renderAgenda = () => {
     const todasCitas = barberos.flatMap(b =>
@@ -987,38 +982,30 @@ export default function AdminScreen({ onLogout, catalogo }) {
     );
   };
 
+  const dentro = NAV.admin.dentro[pantalla];
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      {/* Nav tabs admin */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.adminTabsOuter} contentContainerStyle={s.adminTabs}>
-        {TABS_ADMIN.map(t => (
-          <TouchableOpacity key={t.id} style={[s.adminTab, tab === t.id && s.adminTabOn]}
-            onPress={() => setTab(t.id)}>
-            <Ionicons name={t.icon} size={22} color={tab === t.id ? COLORS.gold : COLORS.text3} />
-            {t.id === 'agenda' && badgeAgenda > 0 && (
-              <View style={[s.badge, { backgroundColor: COLORS.gold }]}>
-                <Text style={[s.badgeTxt, { color: COLORS.sobre }]}>{badgeAgenda}</Text>
-              </View>
-            )}
-            <Text numberOfLines={1} style={[s.adminTabLbl, tab === t.id && { color: COLORS.gold }]}>
-              {t.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      {dentro && <Volver titulo={dentro.titulo} onVolver={() => onIr(dentro.padre)} />}
 
       {/* Contenido */}
-      {loading ? (
-        <View style={s.center}><ActivityIndicator size="large" color={COLORS.gold} /></View>
-      ) : (
-        tab === 'resumen'    ? renderResumen()    :
-        tab === 'agenda'     ? renderAgenda()     :
-        tab === 'registrar'  ? renderRegistrar()  :
-        tab === 'recepcion'  ? renderRecepcion()  :
-        tab === 'sillas'     ? renderSillas()     :
-        tab === 'horario'    ? <HorarioAdmin registrosHoy={regsHoy} /> :
-        null
-      )}
+      <View style={{ flex: 1 }}>
+        {loading ? (
+          <View style={s.center}><ActivityIndicator size="large" color={COLORS.gold} /></View>
+        ) : (
+          pantalla === 'local'     ? renderSillas()    :
+          pantalla === 'resumen'   ? renderResumen()   :
+          pantalla === 'agenda'    ? renderAgenda()    :
+          pantalla === 'recibir'   ? renderRecepcion() :
+          pantalla === 'horario' || pantalla === 'corregir'
+            ? <HorarioAdmin registrosHoy={regsHoy} modo={pantalla === 'corregir' ? 'corregir' : 'marcar'} onCorregir={() => onIr('corregir')} /> :
+          pantalla === 'registrar' ? renderRegistrar() :
+          pantalla === 'huellas'   ? <Huellas /> :
+          pantalla === 'widget'    ? <ScrollView style={s.scroll} contentContainerStyle={s.contentWidget}><TarjetaWidget /></ScrollView> :
+          renderMas()
+        )}
+      </View>
+
+      <BarraAbajo tabs={NAV.admin.tabs} activa={pestanaDe('admin', pantalla)} onIr={onIr} avisos={{ agenda: badgeAgenda }} />
 
       {renderCobroSheet()}
       {renderSinCobroSheet()}
@@ -1028,6 +1015,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
 
 const s = hoja(() => ({
   content:  { padding: 18, paddingBottom: 32 },
+  contentWidget: { paddingHorizontal: 18, paddingBottom: 32 },
   center:   { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty:    { alignItems: 'center', paddingVertical: 60 },
   emptyTxt: { fontSize: 17, color: COLORS.text3 },
@@ -1075,22 +1063,13 @@ const s = hoja(() => ({
     borderColor: COLORS.border, padding: 18 },
   cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
-  // flexGrow 0: a horizontal ScrollView in a column stretches by default and leaves an empty block under the tabs
-  adminTabsOuter: { flexGrow: 0, backgroundColor: COLORS.s1, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  adminTabs: { flexDirection: 'row', paddingHorizontal: 4 },
-  // Sized to the label, never narrower than 88: one line, no mid-word breaks
-  adminTab:  { minWidth: 88, paddingHorizontal: 10, alignItems: 'center', paddingVertical: 8,
-    position: 'relative' },
-  adminTabOn:{ borderBottomWidth: 2, borderBottomColor: COLORS.gold },
-  adminTabLbl:  { fontSize: 13, color: COLORS.text3, marginTop: 3,
-    fontFamily: 'Montserrat_500Medium' },
+  // The day on top of Local
+  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 18 },
+  diaLbl:   { fontSize: 13, color: COLORS.text2 },
+  diaVal:   { fontSize: 26, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginVertical: 2 },
+
   // A button that still needs something: it stays readable, because it says what is missing
   apagado:  { backgroundColor: COLORS.s3, borderWidth: 1, borderColor: COLORS.border2 },
-  badge:    { position: 'absolute', top: 6, right: '20%',
-    backgroundColor: COLORS.red, borderRadius: 10,
-    minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 4 },
-  badgeTxt: { fontSize: 13, color: COLORS.sobre, fontWeight: '700' },
 
   input:     { backgroundColor: COLORS.s2, borderRadius: 10, borderWidth: 1,
     borderColor: COLORS.border2, color: COLORS.text, fontSize: 17, padding: 14 },

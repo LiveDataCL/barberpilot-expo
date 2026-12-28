@@ -74,7 +74,7 @@ test('"Esta semana" starts on Monday, with the local date, also late at night an
 });
 
 test('no screen asks one request per day for a period any more', () => {
-  for (const f of ['screens/HoyScreen', 'screens/ConfigScreen', 'screens/TendenciasScreen', 'screens/SocioScreen', 'components/AnalisisMes']) {
+  for (const f of ['screens/GananciasScreen', 'screens/TendenciasScreen', 'screens/SocioScreen', 'components/AnalisisMes']) {
     const s = fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8');
     assert.equal(/registros\/dia/.test(s), false, f);
   }
@@ -85,9 +85,9 @@ test('nothing is chosen beforehand where a sale is recorded, and leaving the ses
   for (const f of ['src/screens/RegistrarScreen.js', 'src/screens/AdminScreen.js', 'src/components/PaymentSheet.js']) {
     assert.equal(/useState\('(b1|s01|efectivo)'\)/.test(leer(f)), false, f);
   }
-  const app = leer('App.js');
-  assert.equal(/onPress=\{logout\}/.test(app), false);
-  assert.match(app, /Alert\.alert\('Cerrar sesión'/);
+  assert.equal(/onPress=\{(logout|onLogout)\}/.test(leer('App.js') + leer('src/screens/ConfigScreen.js') + leer('src/screens/AdminScreen.js')), false);
+  for (const f of ['src/screens/ConfigScreen.js', 'src/screens/AdminScreen.js']) assert.match(leer(f), /preguntarSalir\(onLogout\)/, f);
+  assert.match(leer('src/components/BotonSalir.js'), /Alert\.alert\('Cerrar sesión', '¿Seguro que quieres salir\?'/);
 });
 
 test('"Disponible" shows the server\'s word and is not a button', () => {

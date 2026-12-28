@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { Text, TextInput, hoja } from '../tema';
+import { View, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
+import { Text, TextInput, hoja, tono } from '../tema';
 import { COLORS } from '../constants';
 import { fetchAutenticado } from '../services/api';
-import { RE_HHMM, cuerpoMarcar, jornadaTexto, notaDe } from '../services/horario';
+import { RE_HHMM, cuerpoMarcar, jornadaTexto, notaDe, salidaMuyPronto, estadoDelDia } from '../services/horario';
 
 // Horario (admin). Mirrors the panel's Horarios tab (barberpilot-control, index.html: registrarHora, renderHorarios,
 // _horCampoHtml, cargarHorariosDesdeRailway). Same routes, same payloads, same rules: the server decides every rule and
 // this screen only shows the state and sends the request.
 //   read:  GET  /api/v2/asistencia/hoy
 //   write: POST /api/v2/asistencia/marcar  (body built by cuerpoMarcar, the same as the panel)
+// Two views of the same data: 'marcar' (everyone in view, one button each: the current time) and 'corregir' (type an hour, with its reason).
 
-export default function HorarioAdmin({ registrosHoy }) {
+export default function HorarioAdmin({ registrosHoy, modo = 'marcar', onCorregir }) {
   const [data, setData] = useState(null);           // last GET /api/v2/asistencia/hoy
   const [err, setErr] = useState('');
   const [guardando, setGuardando] = useState(false); // the panel disables every field while a mark is being saved
@@ -20,7 +21,7 @@ export default function HorarioAdmin({ registrosHoy }) {
   const [horas, setHoras] = useState({});            // { [bid]: { entrada?, salida? } } typed times; undefined = show the server value
   const [motivos, setMotivos] = useState({});        // { [bid]: { entrada?, salida? } }
   const [motivoErr, setMotivoErr] = useState(null);  // { bid, tipo } when the server asks for a reason
-  const [dispositivos, setDispositivos] = useState([]);
+  const [refrescando, setRefrescando] = useState(false);
 
   const cargado = !!data && !err;
 
@@ -35,16 +36,8 @@ export default function HorarioAdmin({ registrosHoy }) {
     }
   }, []);
 
-  const cargarDispositivos = useCallback(async () => {
-    try {
-      const r = await fetchAutenticado('/api/v2/auth/devices');
-      const j = await r.json();
-      if (r.ok && j.ok) setDispositivos(j.devices || []);
-    } catch { /* offline: keep the last list */ }
-  }, []);
-
   // Loaded when the tab opens (the panel loads on tab open too); no timer, as in the panel.
-  useEffect(() => { cargar(); cargarDispositivos(); }, [cargar, cargarDispositivos]);
+  useEffect(() => { cargar(); }, [cargar]);
 
   const valorCampo = (bid, tipo, servidor) => (horas[bid] && horas[bid][tipo] !== undefined ? horas[bid][tipo] : servidor);
 
@@ -78,24 +71,23 @@ export default function HorarioAdmin({ registrosHoy }) {
 
   const marcarAhora = (bid, tipo) => registrar(bid, tipo, '');
 
+  // The one button of each row. Right after an entry it already says "Marcar salida": a quick second tap is asked first.
+  const tocarFila = (b) => {
+    if (!b.entrada) { marcarAhora(b.bid, 'entrada'); return; }
+    const ahora = new Date();
+    const m = salidaMuyPronto(b.entrada, String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0'));
+    if (m === null) { marcarAhora(b.bid, 'salida'); return; }
+    Alert.alert('¿Marcar la salida de ' + b.nombre + '?', m === 0 ? 'Acaba de entrar.' : 'Entró hace ' + m + (m === 1 ? ' minuto.' : ' minutos.'), [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Marcar salida', onPress: () => marcarAhora(b.bid, 'salida') },
+    ]);
+  };
+
   // guardarHoraDeCampo() of the panel: the typed time must be HH:MM.
   const guardarCampo = (bid, tipo, servidor) => {
     const v = valorCampo(bid, tipo, servidor || '');
     if (!RE_HHMM.test(v)) { setAvisoError(true); setAviso('Escribe la hora (HH:MM) antes de guardar.'); return; }
     registrar(bid, tipo, v);
-  };
-
-  const revocarDispositivo = (d) => {
-    Alert.alert('Revocar huella', '¿Quitar la huella de "' + (d.device_label || 'este equipo') + '"? Ese equipo tendrá que ingresar el PIN.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Revocar', style: 'destructive', onPress: async () => {
-          try {
-            const r = await fetchAutenticado('/api/v2/auth/devices/' + d.id, { method: 'DELETE' });
-            if (!r.ok) Alert.alert('No se pudo revocar', 'Intenta de nuevo.');
-          } catch { Alert.alert('Sin conexión', 'No se pudo revocar. Intenta de nuevo.'); }
-          cargarDispositivos();
-        } },
-    ]);
   };
 
   const barberos = data ? data.barberos : [];
@@ -146,10 +138,14 @@ export default function HorarioAdmin({ registrosHoy }) {
   };
 
   return (
-    <ScrollView contentContainerStyle={s.content}>
-      <Text style={s.explica}>
-        Registra la entrada y salida de cada barbero. «Marcar ahora» guarda la hora actual; si lo registras después, escribe la hora y pulsa «Guardar hora». Todo se guarda en el servidor al instante, queda anotado quién lo hizo, y no se aceptan horas futuras ni de otros días. Si la hora que escribes se aleja de ahora más de {umbral != null ? umbral + ' minutos' : 'lo permitido'}, el sistema pide el motivo.
-      </Text>
+    <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refrescando} tintColor={COLORS.gold} colors={[COLORS.gold]}
+        onRefresh={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }} />}>
+      {modo === 'corregir' && (
+        <Text style={s.explica}>
+          Escribe la hora y pulsa «Guardar hora». Queda anotado quién la corrigió. Si se aleja de ahora más de {umbral != null ? umbral + ' minutos' : 'lo permitido'}, escribe también el motivo.
+        </Text>
+      )}
 
       {!!err && (
         <TouchableOpacity onPress={cargar} style={s.aviso}>
@@ -159,70 +155,49 @@ export default function HorarioAdmin({ registrosHoy }) {
       {!!aviso && <Text style={[s.resultado, { color: avisoError ? COLORS.red : COLORS.ok }]}>{aviso}</Text>}
       {!data && !err && <ActivityIndicator color={COLORS.gold} style={{ marginTop: 20 }} />}
 
-      {barberos.map((b) => {
+      {modo === 'marcar' ? barberos.map((b) => {
         const servicios = (registrosHoy || []).filter(r => r.bid === b.bid).length;
+        const quieto = !cargado || guardando;
         return (
-          <View key={b.bid} style={s.tarjeta}>
-            <View style={s.cabecera}>
-              <Text style={s.cabeceraNom}>{b.nombre}</Text>
-              <Text style={s.cabeceraSvc}>{servicios} servicios hoy</Text>
+          <View key={b.bid} style={[s.persona, !b.entrada && s.personaFalta]}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.cabeceraNom} numberOfLines={1}>{b.nombre}</Text>
+              <Text style={s.estado}>{estadoDelDia(b)}</Text>
+              <Text style={s.cabeceraSvc}>{servicios === 1 ? '1 servicio hoy' : servicios + ' servicios hoy'}</Text>
             </View>
-            <View style={s.cuerpo}>
-              {campo(b, 'entrada', b.entrada, b.entrada_meta)}
-              {campo(b, 'salida', b.salida, b.salida_meta)}
-            </View>
-            <Text style={s.jornada}>Jornada: <Text style={s.jornadaVal}>{jornadaTexto(b.entrada, b.salida)}</Text></Text>
+            {!(b.entrada && b.salida) && !(b.salida && !b.entrada) && (
+              <TouchableOpacity disabled={quieto} onPress={() => tocarFila(b)} accessibilityRole="button"
+                accessibilityLabel={(b.entrada ? 'Marcar salida de ' : 'Marcar entrada de ') + b.nombre}
+                style={[s.marcar, b.entrada && s.marcarSalida, quieto && s.deshabilitado]}>
+                <Text style={[s.marcarTxt, b.entrada && { color: COLORS.gold }]}>{b.entrada ? 'Marcar salida' : 'Marcar entrada'}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         );
-      })}
-
-      {data && (
-        <>
-          <Text style={[s.secLbl, { marginTop: 18 }]}>Resumen del día</Text>
-          <View style={s.tabla}>
-            <View style={[s.fila, s.filaCab]}>
-              <Text style={[s.celda, s.celdaNom, s.cab]}>Barbero</Text>
-              <Text style={[s.celda, s.cab]}>Entrada</Text>
-              <Text style={[s.celda, s.cab]}>Salida</Text>
-              <Text style={[s.celda, s.cab]}>Horas</Text>
-              <Text style={[s.celda, s.cab]}>Serv.</Text>
-            </View>
-            {barberos.map((b) => (
-              <View key={b.bid} style={s.fila}>
-                <Text style={[s.celda, s.celdaNom, { fontWeight: '600' }]}>{b.nombre}</Text>
-                <Text style={[s.celda, { color: b.entrada ? COLORS.ok : COLORS.text3 }]}>{b.entrada || '—'}</Text>
-                <Text style={[s.celda, { color: b.salida ? COLORS.blue : COLORS.text3 }]}>{b.salida || '—'}</Text>
-                <Text style={s.celda}>{jornadaTexto(b.entrada, b.salida)}</Text>
-                <Text style={s.celda}>{(registrosHoy || []).filter(r => r.bid === b.bid).length}</Text>
-              </View>
-            ))}
+      }) : barberos.map((b) => (
+        <View key={b.bid} style={s.tarjeta}>
+          <View style={s.cabecera}>
+            <Text style={s.cabeceraNom}>{b.nombre}</Text>
+            <Text style={s.cabeceraSvc}>Jornada: {jornadaTexto(b.entrada, b.salida)}</Text>
           </View>
-        </>
-      )}
-
-      <Text style={[s.secLbl, { marginTop: 18 }]}>Equipos con huella del administrador</Text>
-      {dispositivos.length === 0 ? (
-        <Text style={{ color: COLORS.text3, fontSize: 15 }}>Ningún equipo con huella.</Text>
-      ) : dispositivos.map((d) => (
-        <View key={d.id} style={s.tarjeta}>
-          <Text style={{ fontSize: 17, color: COLORS.text, fontWeight: '600' }}>{d.device_label || 'Equipo'}</Text>
-          <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 4 }}>
-            {d.revoked_at ? 'Revocado' : 'Activo'} · último uso: {d.last_used_at ? new Date(d.last_used_at).toLocaleString('es-CL') : 'nunca'}
-          </Text>
-          {!d.revoked_at && (
-            <TouchableOpacity onPress={() => revocarDispositivo(d)} style={{ marginTop: 10, minHeight: 48, justifyContent: 'center' }}>
-              <Text style={{ color: COLORS.red, fontWeight: '600' }}>Revocar huella</Text>
-            </TouchableOpacity>
-          )}
+          <View style={s.cuerpo}>
+            {campo(b, 'entrada', b.entrada, b.entrada_meta)}
+            {campo(b, 'salida', b.salida, b.salida_meta)}
+          </View>
         </View>
       ))}
+
+      {modo === 'marcar' && data && (
+        <TouchableOpacity style={s.corregir} onPress={onCorregir} accessibilityRole="button">
+          <Text style={s.corregirTxt}>Corregir una hora</Text>
+        </TouchableOpacity>
+      )}
     </ScrollView>
   );
 }
 
 const s = hoja(() => ({
   content: { padding: 18, paddingBottom: 32 },
-  secLbl: { fontSize: 15, color: COLORS.text, marginBottom: 12, fontWeight: '700' },
   explica: { fontSize: 15, color: COLORS.text2, lineHeight: 20, marginBottom: 14 },
   aviso: { backgroundColor: COLORS.s2, borderRadius: 12, padding: 12, marginBottom: 10 },
   avisoTxt: { fontSize: 15, color: COLORS.red },
@@ -230,7 +205,7 @@ const s = hoja(() => ({
   tarjeta: { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, marginBottom: 12, overflow: 'hidden' },
   cabecera: { backgroundColor: COLORS.s3, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cabeceraNom: { fontSize: 17, color: COLORS.text, fontWeight: '700' },
-  cabeceraSvc: { fontSize: 13, color: COLORS.text3 },
+  cabeceraSvc: { fontSize: 13, color: COLORS.text2, marginTop: 2 },
   cuerpo: { flexDirection: 'row', gap: 12, padding: 14 },
   etiqueta: { fontSize: 13, color: COLORS.text3, marginBottom: 6 },
   input: { minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2, color: COLORS.text, paddingHorizontal: 10, fontSize: 17 },
@@ -240,12 +215,13 @@ const s = hoja(() => ({
   btnPequenoTxt: { fontSize: 13, color: COLORS.sobre, fontWeight: '700' },
   deshabilitado: { opacity: 0.4 },
   nota: { fontSize: 13, color: COLORS.text3, marginTop: 4 },
-  jornada: { fontSize: 15, color: COLORS.text2, paddingHorizontal: 14, paddingBottom: 12 },
-  jornadaVal: { color: COLORS.text, fontWeight: '700' },
-  tabla: { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden' },
-  fila: { flexDirection: 'row', paddingVertical: 9, paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: COLORS.border, alignItems: 'center' },
-  filaCab: { borderTopWidth: 0 },
-  celda: { flex: 1, fontSize: 13, color: COLORS.text2, textAlign: 'center' },
-  celdaNom: { flex: 1.4, textAlign: 'left', color: COLORS.text },
-  cab: { fontSize: 13, color: COLORS.text3 },
+  // 'marcar': one row per person
+  persona: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 10 },
+  personaFalta: { borderColor: COLORS.oroBorde, backgroundColor: COLORS.oroFondo },
+  estado: { fontSize: 15, color: COLORS.text, marginTop: 2 },
+  marcar: { minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: COLORS.gold, backgroundColor: COLORS.gold, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  marcarSalida: { backgroundColor: COLORS.s1 },
+  marcarTxt: { fontSize: 15, color: COLORS.sobre, fontWeight: '700' },
+  corregir: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: COLORS.border2, marginTop: 4, backgroundColor: tono('gold', 0.06) },
+  corregirTxt: { fontSize: 15, color: COLORS.gold, fontWeight: '700' },
 }));

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated } from 'react-native';
 import { Text, hoja, tono } from '../tema';
-import { COLORS, fmt, fmtM } from '../constants';
+import { COLORS, fmt } from '../constants';
 import { getMetaBarbero, serviciosNecesarios } from '../services/metas';
 
 const ETIQUETA = { hoy: 'del día', semana: 'de la semana', mes: 'del mes' };
@@ -36,7 +36,7 @@ function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
     pct >= 100 ? COLORS.ok : pct >= 60 ? COLORS.gold : tono('gold', 0.4);
 
   const faltaFact2 = Math.max(metaFact - bb, 0);
-  const fmtVal     = (v) => v >= 100000 ? fmtM(v) : '$' + fmt(v);
+  const fmtVal     = (v) => '$' + fmt(v);
 
   return (
     <View style={s.card}>
@@ -66,7 +66,7 @@ function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
 
       <View style={[s.fila, { marginBottom: 0 }]}>
         <View style={s.filaHead}>
-          <Text style={s.filaLbl}>💰 Mis ingresos</Text>
+          <Text style={s.filaLbl}>💰 Mis ganancias</Text>
           <Text style={s.filaNum}>{fmtVal(bb)} / {fmtVal(metaFact)}</Text>
         </View>
         <View style={s.barBg}>
@@ -90,7 +90,7 @@ const s = hoja(() => ({
   pct:      { fontSize: 26, color: COLORS.gold, fontWeight: '700' },
 
   fila:     { marginBottom: 12 },
-  filaHead: { flexDirection: 'row', justifyContent: 'space-between',
+  filaHead: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 6 },
   filaLbl:  { fontSize: 15, color: COLORS.text2 },
   filaNum:  { fontSize: 15, color: COLORS.text, fontWeight: '600' },
