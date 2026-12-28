@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, RefreshControl,
-  ActivityIndicator, Dimensions,
+  View, ScrollView, RefreshControl, ActivityIndicator, Dimensions,
 } from 'react-native';
+import { Text, hoja, tono } from '../tema';
 import { COLORS, fmt, fmtM, mesPeriodo } from '../constants';
 import { api } from '../services/api';
 
@@ -92,7 +92,7 @@ export default function ProgresoScreen({ barbero }) {
           tintColor={COLORS.gold} colors={[COLORS.gold]} />
       }
     >
-      <Text style={s.titulo}>TU PROGRESO · ÚLTIMOS 4 MESES</Text>
+      <Text style={s.titulo}>Tu progreso, últimos 4 meses</Text>
 
       {/* Variación vs mes anterior */}
       <View style={s.varRow}>
@@ -146,7 +146,7 @@ export default function ProgresoScreen({ barbero }) {
 
       {/* Gráfica — Servicios */}
       <View style={s.card}>
-        <Text style={s.cardTitle}>SERVICIOS POR MES</Text>
+        <Text style={s.cardTitle}>Servicios por mes</Text>
         <View style={s.barChart}>
           {periodos.map((p) => {
             const v    = datos[p]?.svc || 0;
@@ -177,7 +177,7 @@ export default function ProgresoScreen({ barbero }) {
 
       {/* Tabla detalle */}
       <View style={s.card}>
-        <Text style={s.cardTitle}>DETALLE POR MES</Text>
+        <Text style={s.cardTitle}>Detalle por mes</Text>
         {/* Header */}
         <View style={[s.tableRow, s.tableHead]}>
           <Text style={[s.cell0, s.headTxt]}>Mes</Text>
@@ -234,39 +234,36 @@ export default function ProgresoScreen({ barbero }) {
 
 const BAR_W = (width - 36 - 48) / 4; // 4 barras
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   scroll:  { flex: 1, backgroundColor: COLORS.bg },
   content: { padding: 18, paddingBottom: 40 },
   center:  { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
-  titulo:  { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 16 },
+  titulo:  { fontSize: 15, color: COLORS.text, marginBottom: 16, fontWeight: '700' },
 
   // Variación
   varRow:  { flexDirection: 'row', gap: 8, marginBottom: 16 },
   varCard: { flex: 1, backgroundColor: COLORS.s2, borderRadius: 12,
     borderWidth: 1, borderColor: COLORS.border, padding: 14, alignItems: 'center' },
-  varGreen:{ backgroundColor: 'rgba(77,184,122,.07)',
-    borderColor: 'rgba(77,184,122,.2)' },
-  varLbl:  { fontSize: 11, color: COLORS.text3, letterSpacing: 1,
-    textTransform: 'uppercase', marginBottom: 6 },
-  varVal:  { fontSize: 22, fontWeight: '600' },
-  varSub:  { fontSize: 10, color: COLORS.text3, marginTop: 4, textAlign: 'center' },
+  varGreen:{ backgroundColor: tono('ok', 0.07),
+    borderColor: tono('ok', 0.2) },
+  varLbl:  { fontSize: 13, color: COLORS.text3, marginBottom: 6 },
+  varVal:  { fontSize: 26, fontWeight: '600' },
+  varSub:  { fontSize: 13, color: COLORS.text3, marginTop: 4, textAlign: 'center' },
 
   // Gráficas
   card:    { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18, marginBottom: 14 },
-  cardTitle: { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 18 },
+  cardTitle: { fontSize: 17, color: COLORS.text, marginBottom: 18, fontWeight: '700' },
 
   barChart: { flexDirection: 'row', alignItems: 'flex-end',
     justifyContent: 'space-around', height: 200 },
   barCol:   { alignItems: 'center', width: BAR_W },
-  barTopVal:{ fontSize: 11, fontWeight: '600', marginBottom: 6,
+  barTopVal:{ fontSize: 13, fontWeight: '600', marginBottom: 6,
     textAlign: 'center' },
   barTrack: { width: BAR_W * 0.55, height: 140,
     justifyContent: 'flex-end', alignItems: 'stretch' },
   barFill:  { width: '100%' },
-  barLabel: { fontSize: 13, color: COLORS.text3, marginTop: 8, fontWeight: '500' },
+  barLabel: { fontSize: 15, color: COLORS.text3, marginTop: 8, fontWeight: '500' },
   barDot:   { width: 6, height: 6, borderRadius: 3,
     backgroundColor: COLORS.ok, marginTop: 4 },
 
@@ -274,22 +271,20 @@ const s = StyleSheet.create({
   tableRow:  { flexDirection: 'row', paddingVertical: 12,
     borderBottomWidth: 1, borderBottomColor: COLORS.border },
   tableHead: { borderBottomWidth: 1, borderBottomColor: COLORS.border2 },
-  tableRowNow:{ backgroundColor: 'rgba(201,168,76,.05)',
+  tableRowNow:{ backgroundColor: tono('gold', 0.05),
     borderRadius: 8, marginHorizontal: -4, paddingHorizontal: 4 },
-  headTxt:   { fontSize: 11, color: COLORS.text3, letterSpacing: 1,
-    textTransform: 'uppercase', fontWeight: '600' },
-  cell0: { flex: 1.2, fontSize: 14, color: COLORS.text },
-  cell1: { flex: 0.7, fontSize: 14, textAlign: 'center' },
-  cell2: { flex: 1.2, fontSize: 14, textAlign: 'center' },
-  cell3: { flex: 1.2, fontSize: 14, textAlign: 'right', fontWeight: '600' },
+  headTxt:   { fontSize: 13, color: COLORS.text3, fontWeight: '600' },
+  cell0: { flex: 1.2, fontSize: 15, color: COLORS.text },
+  cell1: { flex: 0.7, fontSize: 15, textAlign: 'center' },
+  cell2: { flex: 1.2, fontSize: 15, textAlign: 'center' },
+  cell3: { flex: 1.2, fontSize: 15, textAlign: 'right', fontWeight: '600' },
 
   // Mejor mes
-  mejorCard: { backgroundColor: 'rgba(201,168,76,.08)',
-    borderRadius: 14, borderWidth: 1, borderColor: 'rgba(201,168,76,.25)',
+  mejorCard: { backgroundColor: tono('gold', 0.08),
+    borderRadius: 14, borderWidth: 1, borderColor: tono('gold', 0.25),
     padding: 18, flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 8 },
   mejorIco:  { fontSize: 36 },
-  mejorLbl:  { fontSize: 11, color: COLORS.gold3, letterSpacing: 1.5,
-    textTransform: 'uppercase', marginBottom: 4 },
-  mejorVal:  { fontSize: 18, color: COLORS.gold, fontWeight: '600' },
-  mejorSub:  { fontSize: 13, color: COLORS.text3, marginTop: 3 },
-});
+  mejorLbl:  { fontSize: 13, color: COLORS.gold3, marginBottom: 4 },
+  mejorVal:  { fontSize: 20, color: COLORS.gold, fontWeight: '600' },
+  mejorSub:  { fontSize: 15, color: COLORS.text3, marginTop: 3 },
+}));

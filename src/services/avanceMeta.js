@@ -25,12 +25,12 @@ export function avanceMeta(pb) {
 export function textosProyeccion({ avance, mes, old, fmt }) {
   if (avance) {
     return {
-      titulo: `PROYECCION FACTURACION (servicios + productos de barberos) ${mes}`,
+      titulo: `Proyección de facturación de ${mes} (servicios y productos de barberos)`,
       detalle: `${ETIQUETA_AVANCE}: $${fmt(avance.total)}`,
     };
   }
   return {
-    titulo: `PROYECCION SERVICIOS ${mes}`,
+    titulo: `Proyección de servicios de ${mes}`,
     detalle: `Servicios del mes: $${fmt(old.fact)} · Productos: $${fmt(old.prod)}`,
   };
 }

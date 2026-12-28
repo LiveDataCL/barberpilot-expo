@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  RefreshControl, ActivityIndicator, AppState,
+  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, AppState,
 } from 'react-native';
-import { fetchAutenticado } from '../services/api';
+import { Text, hoja, tono } from '../tema';
+import { api, fetchAutenticado } from '../services/api';
+import { ventasLocal } from '../services/ventas';
+import SelectorTema from '../components/SelectorTema';
 import AnalisisMes from '../components/AnalisisMes';
-import { API_URL, COLORS, fmt, fmtM, mesPeriodo } from '../constants';
+import { COLORS, fmt, mesPeriodo, mesTexto } from '../constants';
 import CalendarioModal from './CalendarioModal';
-import { etiquetaPago } from '../services/pagos';
+import { etiquetaPago, colorPago } from '../services/pagos';
 import { avanceMeta, textosProyeccion, etiquetaServiciosPeriodo } from '../services/avanceMeta';
 
 const PERIODOS = [
@@ -17,7 +19,7 @@ const PERIODOS = [
   { id: 'custom', label: 'Fechas...'   },
 ];
 
-const DIAS_SEM = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
+const DIAS_SEM = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 export default function SocioScreen() {
   const [periodo,    setPeriodo]    = useState('mes');
@@ -25,6 +27,7 @@ export default function SocioScreen() {
   const [mesDatos,   setMesDatos]   = useState(null);
   const [loading,    setLoading]    = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fallo,      setFallo]      = useState(false);   // the sales of the period could not be read
   const [showCal,    setShowCal]    = useState(false);
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
@@ -64,27 +67,8 @@ export default function SocioScreen() {
       const desde = calcDesde(periodo, fechaDesde);
       const hasta = (periodo === 'custom' && fechaHasta) ? fechaHasta : hoyStr();
 
-      const dias = [];
-      let cur = new Date(desde + 'T12:00:00');
-      const fin = new Date(hasta + 'T12:00:00');
-      while (cur <= fin) {
-        dias.push(cur.toISOString().slice(0, 10));
-        cur.setDate(cur.getDate() + 1);
-        if (dias.length > 120) break; // límite seguridad
-      }
-
-      const results = await Promise.all(
-        dias.map(f =>
-          fetchAutenticado(`/registros/dia?fecha=${f}`)
-            .then(r => r.json())
-            .catch(() => ({ ok: false, registros: [] }))
-        )
-      );
-
-      let regs = [];
-      results.forEach(r => {
-        if (r.ok && r.registros) regs = regs.concat(r.registros);
-      });
+      const regs = await ventasLocal(api, desde, hasta);   // one request for the whole period; throws when it could not be read
+      setFallo(false);
 
       const n    = regs.length;
       const fact = regs.reduce((a, r) => a + (r.precio || 0), 0);   // TOTAL billed: services + products
@@ -122,10 +106,8 @@ export default function SocioScreen() {
           porHora[h].svc++;
           porHora[h].fact += r.precio || 0;
         }
-        // r.fecha no viene en GET /registros/dia; usar fecha_display (DD/MM/YYYY)
-        if (r.fecha_display) {
-          const [dd, mm, yyyy] = r.fecha_display.split('/');
-          const dow = new Date(`${yyyy}-${mm}-${dd}T12:00:00`).getDay();
+        if (r.fecha) {
+          const dow = new Date(r.fecha + 'T12:00:00').getDay();
           const di  = dow === 0 ? 6 : dow - 1;
           porDia[di].svc++;
           porDia[di].fact += r.precio || 0;
@@ -147,7 +129,7 @@ export default function SocioScreen() {
         setMesDatos({ fact: mesFact, prod: mesProd, proy, preliminar: !!(pb && pb.preliminar), avance: avanceMeta(pb) });
       }
     } catch (e) {
-      console.error('SocioScreen cargar error:', e);
+      setFallo(true);
     }
     setLoading(false);
     setRefreshing(false);
@@ -193,29 +175,24 @@ export default function SocioScreen() {
           tintColor={COLORS.gold} colors={[COLORS.gold]} />
       }
     >
-      {/* Indicador */}
-      <View style={s.socioBadge}>
-        <Text style={s.socioBadgeTxt}>VISTA SOCIOS</Text>
-      </View>
-
       {/* Proyección mensual */}
       {mesDatos && (
         <View style={s.proyCard}>
-          <Text style={s.proyLbl}>{textosProyeccion({ avance: mesDatos.avance, mes: mesPeriodo(), old: { fact: mesDatos.fact, prod: mesDatos.prod }, fmt }).titulo}</Text>
+          <Text style={s.proyLbl}>{textosProyeccion({ avance: mesDatos.avance, mes: mesTexto(mesPeriodo()).toLowerCase(), old: { fact: mesDatos.fact, prod: mesDatos.prod }, fmt }).titulo}</Text>
           <Text style={s.proyVal}>{mesDatos.proy === null ? '—' : '$' + fmt(mesDatos.proy)}</Text>
           {mesDatos.proy !== null && mesDatos.preliminar && (
             <Text style={s.proyActual}>Preliminar: aún pocos días del mes</Text>
           )}
-          <Text style={s.proyActual}>{textosProyeccion({ avance: mesDatos.avance, mes: mesPeriodo(), old: { fact: mesDatos.fact, prod: mesDatos.prod }, fmt }).detalle}</Text>
+          <Text style={s.proyActual}>{textosProyeccion({ avance: mesDatos.avance, mes: mesTexto(mesPeriodo()).toLowerCase(), old: { fact: mesDatos.fact, prod: mesDatos.prod }, fmt }).detalle}</Text>
         </View>
       )}
 
       {/* Total facturado del período (día, semana, mes, rango): lo que entró al negocio, con el desglose debajo */}
       {datos && (
-        <View style={[s.proyCard, { backgroundColor: 'rgba(77,184,122,.08)',
-          borderColor: 'rgba(77,184,122,.25)', marginBottom: 12 }]}>
-          <Text style={[s.proyLbl, { color: COLORS.ok }]}>TOTAL FACTURADO · {(PERIODOS.find(p => p.id === periodo) || {}).label}</Text>
-          <Text style={[s.proyVal, { color: COLORS.ok, fontSize: 42 }]}>
+        <View style={[s.proyCard, { backgroundColor: tono('ok', 0.08),
+          borderColor: tono('ok', 0.25), marginBottom: 12 }]}>
+          <Text style={[s.proyLbl, { color: COLORS.ok }]}>Total facturado: {((PERIODOS.find(p => p.id === periodo) || {}).label || '').toLowerCase()}</Text>
+          <Text style={[s.proyVal, { color: COLORS.ok, fontSize: 44 }]}>
             ${fmt(datos.fact)}
           </Text>
           <Text style={s.proyActual}>{etiquetaServiciosPeriodo(mesDatos && mesDatos.avance)}: ${fmt(datos.factSvc)}</Text>
@@ -250,6 +227,11 @@ export default function SocioScreen() {
       />
 
       {/* Contenido */}
+      {fallo && (
+        <TouchableOpacity style={s.fallo} onPress={() => cargar()} accessibilityRole="button">
+          <Text style={s.falloTxt}>No se pudieron leer las ventas. Las cifras de abajo pueden ser de antes. Toca para reintentar.</Text>
+        </TouchableOpacity>
+      )}
       {loading ? (
         <View style={s.center}><ActivityIndicator size="large" color={COLORS.gold} /></View>
       ) : datos ? (
@@ -257,26 +239,26 @@ export default function SocioScreen() {
           {/* KPIs */}
           <View style={s.grid2}>
             <View style={s.statCard}>
-              <Text style={s.statVal}>{datos.n}</Text>
+              <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{datos.n}</Text>
               <Text style={s.statLbl}>Servicios</Text>
             </View>
             <View style={[s.statCard, s.statGold]}>
-              <Text style={[s.statVal, { color: COLORS.gold }]}>${fmt(datos.fact)}</Text>
+              <Text style={[s.statVal, { color: COLORS.gold }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(datos.fact)}</Text>
               <Text style={s.statLbl}>Total facturado</Text>
             </View>
             <View style={[s.statCard, s.statGreen]}>
-              <Text style={[s.statVal, { color: COLORS.ok }]}>${fmt(datos.neg)}</Text>
+              <Text style={[s.statVal, { color: COLORS.ok }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(datos.neg)}</Text>
               <Text style={s.statLbl}>Para el negocio</Text>
             </View>
             <View style={s.statCard}>
-              <Text style={s.statVal}>${fmt(datos.tk)}</Text>
+              <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(datos.tk)}</Text>
               <Text style={s.statLbl}>Ticket prom.</Text>
             </View>
           </View>
 
           {/* Horas punta */}
           <View style={s.card}>
-            <Text style={s.cardTitle}>HORAS PUNTA</Text>
+            <Text style={s.cardTitle}>Horas punta</Text>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 80 }}>
               {Array.from({ length: 10 }, (_, i) => i + 10).map(h => {
                 const v    = datos.porHora[h] ? datos.porHora[h].svc : 0;
@@ -285,16 +267,16 @@ export default function SocioScreen() {
                 const pct  = v / max;
                 const barH = Math.max(2, Math.round(pct * 68));
                 const col  = pct >= 0.75 ? COLORS.gold
-                  : pct >= 0.4 ? 'rgba(201,168,76,.5)' : COLORS.border;
+                  : pct >= 0.4 ? tono('gold', 0.5) : COLORS.border;
                 return (
                   <View key={h} style={{ flex: 1, alignItems: 'center',
                     justifyContent: 'flex-end' }}>
                     {pct >= 0.75 && (
-                      <Text style={{ fontSize: 8 }}>🔥</Text>
+                      <Text style={{ fontSize: 13 }}>🔥</Text>
                     )}
                     <View style={{ height: barH, backgroundColor: col,
                       width: '85%', borderTopLeftRadius: 2, borderTopRightRadius: 2 }} />
-                    <Text style={{ fontSize: 8, color: COLORS.text3, marginTop: 2 }}>
+                    <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 2 }}>
                       {h}
                     </Text>
                   </View>
@@ -305,7 +287,7 @@ export default function SocioScreen() {
 
           {/* Días de la semana */}
           <View style={s.card}>
-            <Text style={s.cardTitle}>DIAS DE LA SEMANA</Text>
+            <Text style={s.cardTitle}>Días de la semana</Text>
             {DIAS_SEM.map((dia, d) => {
               const v   = datos.porDia[d] ? datos.porDia[d].svc  : 0;
               const f   = datos.porDia[d] ? datos.porDia[d].fact : 0;
@@ -313,11 +295,11 @@ export default function SocioScreen() {
               const mx  = Math.max(...vals, 1);
               const pct = mx > 0 ? Math.round(v / mx * 100) : 0;
               const col = pct >= 75 ? COLORS.gold
-                : pct >= 40 ? 'rgba(201,168,76,.45)' : COLORS.border;
+                : pct >= 40 ? tono('gold', 0.45) : COLORS.border;
               return (
                 <View key={d} style={{ flexDirection: 'row', alignItems: 'center',
                   marginBottom: 8, gap: 8 }}>
-                  <Text style={{ width: 32, fontSize: 12,
+                  <Text style={{ width: 32, fontSize: 13,
                     color: pct >= 75 ? COLORS.gold : COLORS.text2,
                     fontWeight: pct >= 75 ? '700' : '400' }}>
                     {dia}
@@ -327,9 +309,9 @@ export default function SocioScreen() {
                     <View style={{ height: 8, width: pct + '%',
                       backgroundColor: col, borderRadius: 4 }} />
                   </View>
-                  <Text style={{ fontSize: 11, color: COLORS.text3,
+                  <Text style={{ fontSize: 13, color: COLORS.text3,
                     width: 28, textAlign: 'right' }}>{v}</Text>
-                  <Text style={{ fontSize: 11, color: COLORS.ok, width: 72,
+                  <Text style={{ fontSize: 13, color: COLORS.ok, width: 72,
                     textAlign: 'right', fontWeight: '600' }}>${fmt(f)}</Text>
                 </View>
               );
@@ -339,7 +321,7 @@ export default function SocioScreen() {
           {/* Por barbero */}
           {Object.keys(datos.porBarbero).length > 0 && (
             <View style={s.card}>
-              <Text style={s.cardTitle}>POR BARBERO</Text>
+              <Text style={s.cardTitle}>Por barbero</Text>
               {Object.entries(datos.porBarbero)
                 .sort((a, b) => b[1].fact - a[1].fact)
                 .map(([nom, v]) => {
@@ -349,10 +331,10 @@ export default function SocioScreen() {
                     <View key={nom} style={{ marginBottom: 12 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between',
                         marginBottom: 4 }}>
-                        <Text style={{ fontSize: 14, color: COLORS.text, fontWeight: '500' }}>
+                        <Text style={{ fontSize: 15, color: COLORS.text, fontWeight: '500' }}>
                           {nom}
                         </Text>
-                        <Text style={{ fontSize: 13, color: COLORS.text3 }}>
+                        <Text style={{ fontSize: 15, color: COLORS.text3 }}>
                           {v.svc} svc · ${fmt(v.fact)}
                         </Text>
                       </View>
@@ -370,24 +352,23 @@ export default function SocioScreen() {
           {/* Por pago */}
           {Object.keys(datos.porPago).length > 0 && (
             <View style={s.card}>
-              <Text style={s.cardTitle}>POR FORMA DE PAGO</Text>
+              <Text style={s.cardTitle}>Por forma de pago</Text>
               {Object.entries(datos.porPago).map(([pago, v]) => {
                 const pct = datos.n > 0 ? Math.round(v.svc / datos.n * 100) : 0;
-                const color = pago === 'efectivo' ? COLORS.ok
-                  : pago === 'debito' ? COLORS.blue : COLORS.gold;
+                const color = colorPago(pago);
                 return (
                   <View key={pago} style={{ flexDirection: 'row', alignItems: 'center',
                     paddingVertical: 10, borderBottomWidth: 1,
                     borderBottomColor: COLORS.border }}>
-                    <Text style={{ flex: 1, fontSize: 14, color: COLORS.text }}>
+                    <Text style={{ flex: 1, fontSize: 15, color: COLORS.text }}>
                       {pago === 'efectivo' ? '💵' : pago === 'debito' ? '💳' : '📲'}
                       {' '}{etiquetaPago(null, pago)}
                     </Text>
-                    <Text style={{ fontSize: 14, fontWeight: '600',
+                    <Text style={{ fontSize: 15, fontWeight: '600',
                       color, marginRight: 12 }}>
                       {v.svc} · ${fmt(v.fact)}
                     </Text>
-                    <Text style={{ fontSize: 13, color: COLORS.text3, width: 36,
+                    <Text style={{ fontSize: 15, color: COLORS.text3, width: 36,
                       textAlign: 'right' }}>{pct}%</Text>
                   </View>
                 );
@@ -396,66 +377,60 @@ export default function SocioScreen() {
           )}
         </>
       ) : null}
+      <SelectorTema />
     </ScrollView>
       )}
     </View>
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   tabsWrap: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6, backgroundColor: COLORS.bg },
-  tabBtn:   { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border2, alignItems: 'center', justifyContent: 'center' },
-  tabBtnOn: { backgroundColor: 'rgba(201,168,76,.12)', borderColor: COLORS.gold },
-  tabLbl:   { fontSize: 14, color: COLORS.text3 },
+  tabBtn:   { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border2, alignItems: 'center', justifyContent: 'center' },
+  tabBtnOn: { backgroundColor: tono('gold', 0.12), borderColor: COLORS.gold },
+  tabLbl:   { fontSize: 15, color: COLORS.text3 },
   tabLblOn: { color: COLORS.gold, fontWeight: '700' },
   scroll:   { flex: 1, backgroundColor: COLORS.bg },
   content:  { padding: 18, paddingBottom: 40 },
   center:   { padding: 40, alignItems: 'center' },
 
-  socioBadge:    { backgroundColor: 'rgba(85,128,212,.1)', borderRadius: 10,
-    borderWidth: 1, borderColor: 'rgba(85,128,212,.3)',
-    padding: 10, alignItems: 'center', marginBottom: 16 },
-  socioBadgeTxt: { fontSize: 10, color: COLORS.blue, fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 2.5, textTransform: 'uppercase' },
-
-  proyCard:  { backgroundColor: 'rgba(201,168,76,.08)', borderRadius: 16,
-    borderWidth: 1, borderColor: 'rgba(201,168,76,.25)',
+  proyCard:  { backgroundColor: tono('gold', 0.08), borderRadius: 16,
+    borderWidth: 1, borderColor: tono('gold', 0.25),
     padding: 24, alignItems: 'center', marginBottom: 16 },
-  proyLbl:   { fontSize: 10, color: COLORS.gold, letterSpacing: 3,
-    textTransform: 'uppercase', marginBottom: 8, fontFamily: 'Montserrat_400Regular' },
-  proyVal:   { fontSize: 42, color: COLORS.gold, fontFamily: 'Montserrat_700Bold', lineHeight: 50 },
-  proyActual:{ fontSize: 12, color: COLORS.text3, marginTop: 6, fontFamily: 'Montserrat_400Regular' },
+  proyLbl:   { fontSize: 13, textAlign: 'center', color: COLORS.gold, marginBottom: 8, fontFamily: 'Montserrat_400Regular' },
+  proyVal:   { fontSize: 44, color: COLORS.gold, fontFamily: 'Montserrat_700Bold', lineHeight: 50 },
+  proyActual:{ fontSize: 13, color: COLORS.text3, textAlign: 'center', marginTop: 6, fontFamily: 'Montserrat_400Regular' },
 
   periodosRow: { flexDirection: 'row', gap: 8, marginBottom: 16, flexWrap: 'wrap' },
-  periodoBtn:  { flex: 1, paddingVertical: 9, backgroundColor: COLORS.s2,
+  fallo:    { backgroundColor: COLORS.oroFondo, borderColor: COLORS.oroBorde, borderWidth: 1, borderRadius: 12, padding: 14, minHeight: 48, marginBottom: 14 },
+  falloTxt: { fontSize: 15, color: COLORS.oro, fontWeight: '700' },
+  periodoBtn:  { flex: 1, minHeight: 48, justifyContent: 'center', backgroundColor: COLORS.s2,
     borderRadius: 10, borderWidth: 1, borderColor: COLORS.border,
     alignItems: 'center', minWidth: 70 },
-  periodoBtnOn:    { backgroundColor: 'rgba(201,168,76,.1)', borderColor: 'rgba(201,168,76,.6)' },
-  periodoBtnTxt:   { fontSize: 12, color: COLORS.text2, fontFamily: 'Montserrat_400Regular' },
+  periodoBtnOn:    { backgroundColor: tono('gold', 0.1), borderColor: tono('gold', 0.6) },
+  periodoBtnTxt:   { textAlign: 'center', fontSize: 13, color: COLORS.text2, fontFamily: 'Montserrat_400Regular' },
   periodoBtnTxtOn: { color: COLORS.gold, fontFamily: 'Montserrat_700Bold' },
 
   grid2:    { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
   statCard: { flex: 1, minWidth: '45%', backgroundColor: COLORS.s2,
     borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
-  statGreen:{ backgroundColor: 'rgba(77,184,122,.07)', borderColor: 'rgba(77,184,122,.2)' },
-  statGold: { backgroundColor: 'rgba(201,168,76,.07)', borderColor: 'rgba(201,168,76,.2)' },
-  statVal:  { fontSize: 26, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
-  statLbl:  { fontSize: 10, color: COLORS.text3, marginTop: 4,
-    textTransform: 'uppercase', letterSpacing: 1.2, fontFamily: 'Montserrat_400Regular' },
+  statGreen:{ backgroundColor: tono('ok', 0.07), borderColor: tono('ok', 0.2) },
+  statGold: { backgroundColor: tono('gold', 0.07), borderColor: tono('gold', 0.2) },
+  statVal:  { fontSize: 20, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
+  statLbl:  { fontSize: 13, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_400Regular' },
 
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18, marginBottom: 14 },
-  cardTitle:{ fontSize: 10, color: COLORS.text3, letterSpacing: 3,
-    textTransform: 'uppercase', marginBottom: 14, fontFamily: 'Montserrat_500Medium' },
+  cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,.75)',
+  modalOverlay: { flex: 1, backgroundColor: COLORS.velo,
     justifyContent: 'flex-end' },
   modalBox:  { backgroundColor: COLORS.s1, borderTopLeftRadius: 20,
     borderTopRightRadius: 20, padding: 24, paddingBottom: 40 },
-  modalTitle:{ fontSize: 18, color: COLORS.text, fontWeight: '600', marginBottom: 16 },
+  modalTitle:{ fontSize: 20, color: COLORS.text, fontWeight: '600', marginBottom: 16 },
   atajo:    { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: COLORS.s2,
     borderRadius: 20, borderWidth: 1, borderColor: COLORS.border },
   input:    { backgroundColor: COLORS.s2, borderRadius: 10, borderWidth: 1,
-    borderColor: COLORS.border2, color: COLORS.text, fontSize: 15, padding: 13 },
+    borderColor: COLORS.border2, color: COLORS.text, fontSize: 17, padding: 13 },
   modalBtn: { padding: 14, borderRadius: 12, alignItems: 'center' },
-});
+}));

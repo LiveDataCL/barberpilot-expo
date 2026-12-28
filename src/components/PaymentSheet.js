@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Modal, View, Text, StyleSheet, TouchableOpacity,
-  TextInput, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform,
+  Modal, View, TouchableOpacity, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { Text, TextInput, hoja } from '../tema';
 import * as Haptics from 'expo-haptics';
 import { COLORS, SERVICIOS_FALLBACK, fmt, hoy } from '../constants';
 import { api } from '../services/api';
 import { botonesPago, comisionPreview } from '../services/pagos';
 
 export default function PaymentSheet({ visible, entry, barbero, onClose, onCompleted, catalogo }) {
-  const [pago,         setPago]         = useState('efectivo');
+  const [pago,         setPago]         = useState(null)   // nothing chosen: the barber taps how the client paid;
   const [propina,      setPropina]      = useState('');
   const [manualPrecio, setManualPrecio] = useState('');
   const [loading,      setLoading]      = useState(false);
@@ -25,7 +25,7 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
   // ID, so the server's ON CONFLICT guard catches duplicates even across retries.
   useEffect(() => {
     if (visible && entry) {
-      setPago('efectivo');
+      setPago(null);
       setPropina('');
       setManualPrecio('');
       setLoading(false);
@@ -63,7 +63,7 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
 
   // ── Submit ────────────────────────────────────────────────────
   const handleCerrar = async () => {
-    if (loading) return;
+    if (loading || !pago) return;
     setError('');
     setLoading(true);
     try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
@@ -164,7 +164,7 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
               </View>
 
               {/* Payment method */}
-              <Text style={s.sectionLbl}>FORMA DE PAGO</Text>
+              <Text style={s.sectionLbl}>Forma de pago</Text>
               <View style={s.pagoGrid}>
                 {PAGOS.map(p => (
                   <TouchableOpacity
@@ -184,12 +184,12 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
               <View style={s.commCard}>
                 <View style={s.commRow}>
                   <Text style={s.commLbl}>Barbero (comisión)</Text>
-                  <Text style={[s.commVal, { color: COLORS.ok }]}>{bb == null ? 'al guardar' : `$${fmt(bb)}`}</Text>
+                  <Text style={[s.commVal, { color: COLORS.ok }]}>{!pago ? 'elige el pago' : bb == null ? 'al guardar' : `$${fmt(bb)}`}</Text>
                 </View>
               </View>
 
               {/* Tip */}
-              <Text style={[s.sectionLbl, { marginTop: 20 }]}>PROPINA (opcional)</Text>
+              <Text style={[s.sectionLbl, { marginTop: 20 }]}>Propina (opcional)</Text>
               <TextInput
                 style={s.input}
                 value={propina}
@@ -204,21 +204,21 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
 
               {/* CTA */}
               <TouchableOpacity
-                style={[s.ctaBtn, (loading || preciosCargando || (hasManual && servicePrecio === 0)) && s.ctaBtnDisabled]}
+                style={[s.ctaBtn, (!pago || (hasManual && servicePrecio === 0)) && s.ctaBtnFalta, (loading || preciosCargando) && s.ctaBtnDisabled]}
                 onPress={handleCerrar}
-                disabled={loading || preciosCargando || (hasManual && servicePrecio === 0)}
+                disabled={loading || preciosCargando || !pago || (hasManual && servicePrecio === 0)}
                 activeOpacity={0.85}
               >
                 {loading || preciosCargando
                   ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <ActivityIndicator color={COLORS.bg} />
+                      <ActivityIndicator color={COLORS.sobre} />
                       {preciosCargando && !loading && (
                         <Text style={s.ctaBtnTxt}>Actualizando precios…</Text>
                       )}
                     </View>
                   )
-                  : <Text style={s.ctaBtnTxt}>Cerrar servicio · ${fmt(total)}</Text>
+                  : <Text style={[s.ctaBtnTxt, (!pago || (hasManual && servicePrecio === 0)) && { color: COLORS.text2 }]}>{pago ? `Cobrar $${fmt(total)}` : 'Elige la forma de pago'}</Text>
                 }
               </TouchableOpacity>
 
@@ -234,10 +234,10 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: COLORS.velo,
     justifyContent: 'flex-end',
   },
   backdropTouch: { flex: 1 },
@@ -260,9 +260,8 @@ const s = StyleSheet.create({
   scrollContent: { padding: 20, paddingBottom: 48 },
 
   // Header
-  title:    { fontSize: 20, color: COLORS.text, fontWeight: '600',
-    letterSpacing: 0.3, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif' },
-  subtitle: { fontSize: 14, color: COLORS.text2, marginTop: 4, marginBottom: 18 },
+  title:    { fontSize: 20, color: COLORS.text, fontWeight: '600' },
+  subtitle: { fontSize: 15, color: COLORS.text2, marginTop: 4, marginBottom: 18 },
 
   // Summary card
   summaryCard: {
@@ -273,25 +272,23 @@ const s = StyleSheet.create({
     alignItems: 'center', marginBottom: 22,
   },
   summaryLeft:        { flex: 1 },
-  summaryServiceName: { fontSize: 16, color: COLORS.text, fontWeight: '600' },
-  summaryDrink:       { fontSize: 12, color: COLORS.text3, marginTop: 4 },
-  summaryPrice:       { fontSize: 22, color: COLORS.gold, fontWeight: '600' },
+  summaryServiceName: { fontSize: 17, color: COLORS.text, fontWeight: '600' },
+  summaryDrink:       { fontSize: 13, color: COLORS.text3, marginTop: 4 },
+  summaryPrice:       { fontSize: 26, color: COLORS.gold, fontWeight: '600' },
   manualPriceWrap:    { alignItems: 'flex-end' },
-  manualPriceLbl:     { fontSize: 11, color: COLORS.text3, letterSpacing: 1,
-    textTransform: 'uppercase', marginBottom: 4 },
+  manualPriceLbl:     { fontSize: 13, color: COLORS.text3, marginBottom: 4 },
   manualPriceInput:   { backgroundColor: COLORS.s3, borderRadius: 8, borderWidth: 1,
-    borderColor: COLORS.border2, color: COLORS.text, fontSize: 18,
+    borderColor: COLORS.border2, color: COLORS.text, fontSize: 20,
     padding: 8, minWidth: 88, textAlign: 'right' },
 
   // Section label
-  sectionLbl: { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 10 },
+  sectionLbl: { fontSize: 15, color: COLORS.text, marginBottom: 10, fontWeight: '700' },
 
   // Payment
   pagoGrid:  { flexDirection: 'row', gap: 8, marginBottom: 16 },
   pagoBtn:   { flex: 1, backgroundColor: COLORS.s2, borderRadius: 12,
-    borderWidth: 1.5, borderColor: COLORS.border2, padding: 12, alignItems: 'center' },
-  pagoBtnTxt:{ fontSize: 12, color: COLORS.text2, fontWeight: '600', textAlign: 'center' },
+    borderWidth: 1.5, borderColor: COLORS.border2, paddingVertical: 12, paddingHorizontal: 2, alignItems: 'center' },
+  pagoBtnTxt:{ fontSize: 13, lineHeight: 20, color: COLORS.text2, fontWeight: '600', textAlign: 'center' },
 
   // Commission
   commCard:    { backgroundColor: COLORS.s2, borderRadius: 12, borderWidth: 1,
@@ -299,7 +296,7 @@ const s = StyleSheet.create({
   commRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingVertical: 4 },
   commDivider: { height: 1, backgroundColor: COLORS.border, marginVertical: 6 },
-  commLbl:     { fontSize: 13, color: COLORS.text3 },
+  commLbl:     { fontSize: 15, color: COLORS.text3 },
   commVal:     { fontSize: 17, fontWeight: '600' },
 
   // Tip input
@@ -308,15 +305,16 @@ const s = StyleSheet.create({
     padding: 14, marginBottom: 4 },
 
   // Error
-  errorTxt: { fontSize: 13, color: COLORS.red, marginTop: 10, textAlign: 'center' },
+  errorTxt: { fontSize: 15, color: COLORS.red, marginTop: 10, textAlign: 'center' },
 
   // CTA
   ctaBtn: { backgroundColor: COLORS.gold, borderRadius: 14,
     padding: 18, alignItems: 'center', marginTop: 24, minHeight: 56 },
   ctaBtnDisabled: { opacity: 0.55 },
-  ctaBtnTxt:  { fontSize: 17, color: COLORS.bg, fontWeight: '700', letterSpacing: 0.5 },
+  ctaBtnFalta: { backgroundColor: COLORS.s3, borderWidth: 1, borderColor: COLORS.border2 },
+  ctaBtnTxt:  { fontSize: 17, color: COLORS.sobre, fontWeight: '700' },
 
   // Cancel
   cancelLink: { alignItems: 'center', paddingVertical: 16 },
-  cancelTxt:  { fontSize: 14, color: COLORS.text3 },
-});
+  cancelTxt:  { fontSize: 15, color: COLORS.text3 },
+}));

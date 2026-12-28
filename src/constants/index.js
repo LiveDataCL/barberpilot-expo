@@ -1,23 +1,6 @@
 // ─── COLORES ─────────────────────────────────────────────────
-export const COLORS = {
-  bg:      '#080706',
-  s1:      '#111009',
-  s2:      '#181510',
-  s3:      '#221c12',
-  border:  '#2a2318',
-  border2: '#3d3325',
-  text:    '#f0ebe0',
-  text2:   '#9c8f78',
-  text3:   '#8a7e6a',
-  gold:    '#c9a84c',
-  gold2:   '#e8c97a',
-  gold3:   '#7a5f20',
-  ok:      '#4db87a',
-  ok2:     '#1a5c34',
-  red:     '#e05555',
-  blue:    '#5580d4',
-  purple:  '#a855d4',
-};
+// The palettes live in src/tema/paleta.js (light by default, dark by choice).
+export { COLORS } from '../tema/paleta.js';
 
 // ─── API ──────────────────────────────────────────────────────
 // Production by default. EXPO_PUBLIC_API_URL is set only for a staging test session (dev server); release builds never set it.
@@ -27,20 +10,20 @@ export const IS_STAGING = false;
 
 // ─── BARBEROS ─────────────────────────────────────────────────
 export const BARBEROS_FALLBACK = [
-  { bid: 'b1', nombre: 'Didian',  iniciales: 'DI', color: '#c9a84c', letra: 'D',  bg: 'rgba(201,168,76,.18)', rol: 'barbero' },
-  { bid: 'b5', nombre: 'Steven',  iniciales: 'ST', color: '#e05555', letra: 'S',  bg: 'rgba(224,85,85,.15)',  rol: 'barbero' },
-  { bid: 'b6', nombre: 'Winder',  iniciales: 'WI', color: '#9b5de5', letra: 'W',  bg: 'rgba(155,93,229,.15)', rol: 'barbero' },
+  { bid: 'b1', nombre: 'Didian',  iniciales: 'DI', color: '#c9a84c', letra: 'D',  rol: 'barbero' },
+  { bid: 'b5', nombre: 'Steven',  iniciales: 'ST', color: '#e05555', letra: 'S',   rol: 'barbero' },
+  { bid: 'b6', nombre: 'Winder',  iniciales: 'WI', color: '#9b5de5', letra: 'W',  rol: 'barbero' },
 ];
 
 export const ADMIN = {
-  bid: 'admin', nombre: 'Admin', color: '#c9a84c',
-  letra: '⚡', bg: 'rgba(201,168,76,.2)', rol: 'admin',
+  bid: 'admin', nombre: 'Admin', color: null,   // null = the main color of the theme
+  letra: '⚡', rol: 'admin',
   useBiometrics: true,
 };
 
 export const SOCIOS = [
   { bid: 'socio', nombre: 'Socios', color: '#5580d4',
-    letra: '👁', bg: 'rgba(85,128,212,.15)', rol: 'socio' },
+    letra: '👁', rol: 'socio' },
 ];
 
 export const TODOS_PERFILES = [ADMIN, ...BARBEROS_FALLBACK, ...SOCIOS];
@@ -65,20 +48,6 @@ export const SERVICIOS_FALLBACK = [
   { id: 's10', nom: 'Matizado ganas de barba',              precio:  5000 },
   { id: 'custom', nom: 'Especial…',                         precio:  0    },
 ];
-
-// ─── TYPE TOKENS ──────────────────────────────────────────────
-export const TYPE = {
-  hero:     { fontFamily: 'Montserrat_700Bold',            fontSize: 72, lineHeight: 80 },
-  display:  { fontFamily: 'Montserrat_700Bold',            fontSize: 42, lineHeight: 50 },
-  sig:      { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 18 },
-  num:      { fontFamily: 'Montserrat_700Bold',            fontSize: 24 },
-  title:    { fontFamily: 'Montserrat_700Bold',            fontSize: 18 },
-  sub:      { fontFamily: 'Montserrat_500Medium',          fontSize: 14 },
-  body:     { fontFamily: 'Montserrat_400Regular',         fontSize: 14 },
-  label:    { fontFamily: 'Montserrat_500Medium',          fontSize: 11 },
-  navLabel: { fontFamily: 'Montserrat_500Medium',          fontSize: 10 },
-  caption:  { fontFamily: 'Montserrat_400Regular',         fontSize: 10 },
-};
 
 // ─── HELPERS ──────────────────────────────────────────────────
 export const fmt = (n) =>
@@ -107,3 +76,5 @@ export const mesPeriodo = () => {
     String(d.getMonth() + 1).padStart(2, '0')
   );
 };
+
+export { fechaLocal, mesTexto, diaTexto } from './fechas.js';

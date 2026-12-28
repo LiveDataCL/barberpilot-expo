@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Animated } from 'react-native';
+import { Text, hoja, tono } from '../tema';
 import { COLORS, fmt, fmtM } from '../constants';
 import { getMetaBarbero, serviciosNecesarios } from '../services/metas';
 
-const ETIQUETA = { hoy: 'DÍA', semana: 'SEMANA', mes: 'MES' };
+const ETIQUETA = { hoy: 'del día', semana: 'de la semana', mes: 'del mes' };
 
 export default function MetaBanner({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
   if (!['hoy', 'semana', 'mes'].includes(periodo)) return null;
@@ -28,7 +29,7 @@ export default function MetaBanner({ periodo, svc, bb, ingresoPorServicio, confi
   }, [svc, bb, periodo]);
 
   const barColor = (pct) =>
-    pct >= 100 ? COLORS.ok : pct >= 60 ? COLORS.gold : 'rgba(201,168,76,.4)';
+    pct >= 100 ? COLORS.ok : pct >= 60 ? COLORS.gold : tono('gold', 0.4);
 
   const faltaFact2 = Math.max(metaFact - bb, 0);
   const fmtVal     = (v) => v >= 100000 ? fmtM(v) : '$' + fmt(v);
@@ -36,7 +37,7 @@ export default function MetaBanner({ periodo, svc, bb, ingresoPorServicio, confi
   return (
     <View style={s.card}>
       <View style={s.head}>
-        <Text style={s.titulo}>META {ETIQUETA[periodo]}</Text>
+        <Text style={s.titulo}>Meta {ETIQUETA[periodo]}</Text>
         <Text style={[s.pct, pctAvg >= 100 && { color: COLORS.ok }]}>
           {pctAvg}%
         </Text>
@@ -55,7 +56,7 @@ export default function MetaBanner({ periodo, svc, bb, ingresoPorServicio, confi
             }]} />
           </View>
         )}
-        {faltaSvc2 > 0 && <Text style={s.falta}>Faltan {faltaSvc2} svc</Text>}
+        {faltaSvc2 > 0 && <Text style={s.falta}>{faltaSvc2 === 1 ? 'Falta 1 servicio' : 'Faltan ' + faltaSvc2 + ' servicios'}</Text>}
         {metaSvc === null && <Text style={s.falta}>Meta de servicios no disponible por ahora</Text>}
       </View>
 
@@ -76,21 +77,20 @@ export default function MetaBanner({ periodo, svc, bb, ingresoPorServicio, confi
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 16, marginBottom: 14 },
   head:     { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 14 },
-  titulo:   { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase' },
-  pct:      { fontSize: 22, color: COLORS.gold, fontWeight: '700' },
+  titulo:   { fontSize: 15, color: COLORS.text, fontWeight: '700' },
+  pct:      { fontSize: 26, color: COLORS.gold, fontWeight: '700' },
 
   fila:     { marginBottom: 12 },
   filaHead: { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 6 },
-  filaLbl:  { fontSize: 13, color: COLORS.text2 },
-  filaNum:  { fontSize: 13, color: COLORS.text, fontWeight: '600' },
+  filaLbl:  { fontSize: 15, color: COLORS.text2 },
+  filaNum:  { fontSize: 15, color: COLORS.text, fontWeight: '600' },
   barBg:    { height: 8, backgroundColor: COLORS.border, borderRadius: 4, overflow: 'hidden' },
   barFill:  { height: 8, borderRadius: 4 },
-  falta:    { fontSize: 11, color: COLORS.text3, marginTop: 4, textAlign: 'right' },
-});
+  falta:    { fontSize: 13, color: COLORS.text3, marginTop: 4, textAlign: 'right' },
+}));

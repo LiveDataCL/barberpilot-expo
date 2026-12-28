@@ -15,7 +15,6 @@ const CACHE_KEY = 'bp_barberos_cache_v1';
 const FETCH_TIMEOUT_MS = 8000;
 
 const _DEFAULT_COLOR = '#c9a84c';
-const _DEFAULT_BG    = 'rgba(201,168,76,.18)';
 
 function _merge(apiList) {
   return apiList.map(b => ({
@@ -25,7 +24,6 @@ function _merge(apiList) {
     iniciales: b.iniciales,
     color:     b.color || _DEFAULT_COLOR,
     letra:     (b.iniciales || b.nombre || '?')[0],
-    bg:        _DEFAULT_BG,
     rol:       'barbero',
   }));
 }

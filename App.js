@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+import { View, Image, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, Alert } from 'react-native';
+import { Text, hoja, tono, legible, temaActual, alCambiarTema } from './src/tema';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Feather } from '@expo/vector-icons';
 import { useFonts,
-  CormorantGaramond_600SemiBold,
-} from '@expo-google-fonts/cormorant-garamond';
-import { useFonts as useFontsMontserrat,
   Montserrat_400Regular,
   Montserrat_500Medium,
   Montserrat_700Bold,
@@ -77,7 +75,7 @@ async function registrarPushToken(bid) {
         name: 'BarberPilot',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#c9a84c',
+        lightColor: COLORS.gold,
         sound: 'default',
       });
       log.push('canal: ok');
@@ -141,6 +139,19 @@ async function registrarPushToken(bid) {
   }
 }
 
+// Leaving the session is asked first: the button is one tap away from everything else.
+function BotonSalir({ onSalir }) {
+  return (
+    <TouchableOpacity style={s.logoutBtn} accessibilityRole="button" accessibilityLabel="Cerrar sesión"
+      onPress={() => Alert.alert('Cerrar sesión', '¿Seguro que quieres salir?', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Salir', style: 'destructive', onPress: onSalir },
+      ])}>
+      <Feather name="log-out" size={22} color={COLORS.text2} />
+    </TouchableOpacity>
+  );
+}
+
 export default function App() {
   const [usuario,      setUsuario]      = useState(null);
   const [pinAdminInicial, setPinAdminInicial] = useState(false);
@@ -158,13 +169,14 @@ export default function App() {
     servicios: null, meta: null, calendario: null,
     cargando: true, cargado: false, error: false, actualizadoEn: null,
   });
+  // The theme is the key of the screens: changing it draws them again with the other palette (App keeps the session and the open tab).
+  const [tema, setTema] = useState(temaActual());
+  useEffect(() => alCambiarTema(setTema), []);
+  const estiloBarra = tema === 'oscura' ? 'light' : 'dark';
   const [avatarEmoji,  setAvatarEmoji]  = useState(null);
   const [avatarImage,  setAvatarImage]  = useState(null);
 
   const [fontsLoaded] = useFonts({
-    CormorantGaramond_600SemiBold,
-  });
-  const [montserratFontsLoaded] = useFontsMontserrat({
     Montserrat_400Regular,
     Montserrat_500Medium,
     Montserrat_700Bold,
@@ -202,7 +214,6 @@ export default function App() {
             const perfil = (cached && cached.find(b => b.bid === json.bid)) || {
               bid: json.bid, nombre: json.bnom, rol: json.role,
               color: COLORS.gold, letra: json.bnom?.[0] || '?',
-              bg: 'rgba(201,168,76,.18)',
             };
             if (!json.pin_set) {
               setSetupPin({ perfil, loginPin: null });
@@ -344,7 +355,7 @@ export default function App() {
     setAvatarEmoji(null);
   };
 
-  if (!fontsLoaded || !montserratFontsLoaded || !authReady) {
+  if (!fontsLoaded || !authReady) {
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={COLORS.gold} size="small" />
@@ -356,7 +367,7 @@ export default function App() {
   if (setupPin) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="light" />
+        <StatusBar style={estiloBarra} />
         <SetupPinScreen
           perfil={setupPin.perfil}
           loginPin={setupPin.loginPin}
@@ -369,7 +380,7 @@ export default function App() {
   if (!usuario) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="light" />
+        <StatusBar style={estiloBarra} />
         <LoginScreen onLogin={handleLogin} pinAdminInicial={pinAdminInicial} />
       </GestureHandlerRootView>
     );
@@ -379,22 +390,20 @@ export default function App() {
   if (usuario.rol === 'admin') {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="light" />
+        <StatusBar style={estiloBarra} />
         <SafeAreaProvider>
           <SafeAreaView style={s.safe} edges={['top']}>
             <View style={s.header}>
-              <View style={[s.avatarSm, { backgroundColor: usuario.bg }]}>
-                <Text style={[s.avatarLetra, { color: usuario.color, fontSize: 16 }]}>⚡</Text>
+              <View style={[s.avatarSm, { backgroundColor: tono(legible(usuario.color), 0.14) }]}>
+                <Text style={[s.avatarLetra, { color: legible(usuario.color), fontSize: 17 }]}>⚡</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.hdrName}>Administrador</Text>
-                <Text style={s.hdrSub}>SALÓN MEN · ACCESO TOTAL</Text>
+                <Text style={s.hdrSub}>Salón Men, acceso total</Text>
               </View>
-              <TouchableOpacity style={s.logoutBtn} onPress={logout}>
-                <Text style={s.logoutTxt}>⇄</Text>
-              </TouchableOpacity>
+              <BotonSalir onSalir={logout} />
             </View>
-            <AdminScreen onLogout={logout} catalogo={catalogo} />
+            <AdminScreen key={tema} onLogout={logout} catalogo={catalogo} />
           </SafeAreaView>
         </SafeAreaProvider>
       </GestureHandlerRootView>
@@ -405,22 +414,20 @@ export default function App() {
   if (usuario.rol === 'socio') {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="light" />
+        <StatusBar style={estiloBarra} />
         <SafeAreaProvider>
           <SafeAreaView style={s.safe} edges={['top']}>
             <View style={s.header}>
-              <View style={[s.avatarSm, { backgroundColor: usuario.bg }]}>
-                <Text style={[s.avatarLetra, { color: usuario.color, fontSize: 16 }]}>👁</Text>
+              <View style={[s.avatarSm, { backgroundColor: tono(legible(usuario.color), 0.14) }]}>
+                <Text style={[s.avatarLetra, { color: legible(usuario.color), fontSize: 17 }]}>👁</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.hdrName}>{usuario.nombre}</Text>
-                <Text style={s.hdrSub}>SALÓN MEN · SOLO VISUALIZACIÓN</Text>
+                <Text style={s.hdrSub}>Salón Men, solo lectura</Text>
               </View>
-              <TouchableOpacity style={s.logoutBtn} onPress={logout}>
-                <Text style={s.logoutTxt}>⇄</Text>
-              </TouchableOpacity>
+              <BotonSalir onSalir={logout} />
             </View>
-            <SocioScreen />
+            <SocioScreen key={tema} />
           </SafeAreaView>
         </SafeAreaProvider>
       </GestureHandlerRootView>
@@ -443,15 +450,15 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StatusBar style="light" />
+      <StatusBar style={estiloBarra} />
       <SafeAreaProvider>
         <SafeAreaView style={s.safe} edges={['top']}>
           <View style={s.header}>
-            <TouchableOpacity onPress={() => setShowAvatar(true)}>
-              <View style={[s.avatarSm, { backgroundColor: usuario.bg }]}>
+            <TouchableOpacity onPress={() => setShowAvatar(true)} accessibilityRole="button" accessibilityLabel="Cambiar tu foto">
+              <View style={[s.avatarSm, { backgroundColor: tono(legible(usuario.color), 0.14) }]}>
                 {avatarImage
                   ? <Image source={{ uri: avatarImage }} style={s.avatarImg} />
-                  : <Text style={[s.avatarLetra, { color: usuario.color }]}>
+                  : <Text style={[s.avatarLetra, { color: legible(usuario.color) }]}>
                       {avatarEmoji || usuario.letra}
                     </Text>
                 }
@@ -459,11 +466,9 @@ export default function App() {
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
               <Text style={s.hdrName}>{usuario.nombre}</Text>
-              <Text style={s.hdrSub}>SALÓN MEN</Text>
+              <Text style={s.hdrSub}>Salón Men</Text>
             </View>
-            <TouchableOpacity style={s.logoutBtn} onPress={logout}>
-              <Text style={s.logoutTxt}>⇄</Text>
-            </TouchableOpacity>
+            <BotonSalir onSalir={logout} />
           </View>
           {IS_STAGING && (
             <View style={s.stagingBanner}>
@@ -479,7 +484,7 @@ export default function App() {
               </Text>
             </View>
           )}
-          <View style={{ flex: 1 }}>{renderScreen()}</View>
+          <View key={tema} style={{ flex: 1 }}>{renderScreen()}</View>
 
           {/* Modal Avatar */}
           {showAvatar && (
@@ -497,15 +502,15 @@ export default function App() {
           <SafeAreaView edges={['bottom']} style={s.nav}>
             {TABS_BARBERO.map(t => {
               const active = tab === t.id;
-              const color = active ? usuario.color : COLORS.text3;
+              const color = active ? COLORS.gold : COLORS.text3;
               return (
                 <TouchableOpacity key={t.id} style={s.navBtn}
                   onPress={() => setTab(t.id)} activeOpacity={0.7}
                   accessibilityRole="tab" accessibilityLabel={t.accesible || t.label}
                   accessibilityState={{ selected: active }}>
-                  {active && <View style={[s.navBar, { backgroundColor: usuario.color }]} />}
+                  {active && <View style={[s.navBar, { backgroundColor: COLORS.gold }]} />}
                   <Feather name={t.icon} size={20} color={color} />
-                  <Text style={[s.navLabel, active && { color: usuario.color }]} numberOfLines={1}>
+                  <Text style={[s.navLabel, active && { color: COLORS.gold, fontFamily: 'Montserrat_700Bold' }]} numberOfLines={1}>
                     {t.label}
                   </Text>
                 </TouchableOpacity>
@@ -518,34 +523,30 @@ export default function App() {
   );
 }
 
-const s = StyleSheet.create({
-  safe:     { flex: 1, backgroundColor: COLORS.bg },
+const s = hoja(() => ({
+  safe:     { flex: 1, backgroundColor: COLORS.barra },   // the strip under the clock belongs to the header
   header:   { flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: '#0c0a06', borderBottomWidth: 1,
-    borderBottomColor: 'rgba(201,168,76,.15)', paddingHorizontal: 18, paddingVertical: 12 },
-  avatarSm:  { width: 38, height: 38, borderRadius: 19,
+    backgroundColor: COLORS.barra, borderBottomWidth: 1,
+    borderBottomColor: COLORS.border, paddingHorizontal: 18, paddingVertical: 12 },
+  avatarSm:  { width: 48, height: 48, borderRadius: 24,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(201,168,76,.3)' },
-  avatarImg:  { width: 38, height: 38, borderRadius: 19 },
-  avatarLetra:{ fontSize: 16, fontFamily: 'Montserrat_700Bold' },
-  hdrName:  { fontSize: 18, color: COLORS.text, fontFamily: 'CormorantGaramond_600SemiBold',
-    letterSpacing: 0.5 },
-  hdrSub:   { fontSize: 10, color: COLORS.gold, letterSpacing: 3,
-    textTransform: 'uppercase', marginTop: 1, fontFamily: 'Montserrat_400Regular' },
-  logoutBtn:{ padding: 8 },
-  logoutTxt:{ fontSize: 18, color: COLORS.text3 },
-  nav:      { backgroundColor: '#0a0806', borderTopWidth: 1,
-    borderTopColor: 'rgba(201,168,76,.12)', flexDirection: 'row' },
+    borderWidth: 1, borderColor: tono('gold', 0.3) },
+  avatarImg:  { width: 48, height: 48, borderRadius: 24 },
+  avatarLetra:{ fontSize: 17, fontFamily: 'Montserrat_700Bold' },
+  hdrName:  { fontSize: 20, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
+  hdrSub:   { fontSize: 13, color: COLORS.gold, marginTop: 1, fontFamily: 'Montserrat_400Regular' },
+  logoutBtn:{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
+  nav:      { backgroundColor: COLORS.barra, borderTopWidth: 1,
+    borderTopColor: COLORS.border, flexDirection: 'row' },
   navBtn:   { flex: 1, alignItems: 'center', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 2,
     position: 'relative' },
   navBar:   { position: 'absolute', top: 0, left: '25%', right: '25%',
     height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
-  // no uppercase, no wide spacing; 12 sp is the smallest text in the App; no fixed height (the label may need the room for font scale)
-  navLabel: { fontSize: 12, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_500Medium' },
+  // no uppercase, no wide spacing; 13 is the smallest text in the App; no fixed height (the label may need the room for font scale)
+  navLabel: { fontSize: 13, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_500Medium' },
   stagingBanner:    { backgroundColor: '#7c3aed', paddingVertical: 3, alignItems: 'center' },
-  stagingBannerTxt: { color: '#fff', fontSize: 10, fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 1.5, textTransform: 'uppercase' },
-  staleBanner:      { backgroundColor: '#7a5f20', paddingVertical: 5, paddingHorizontal: 12, alignItems: 'center' },
-  staleBannerTxt:   { color: '#f0ebe0', fontSize: 11, fontFamily: 'Montserrat_500Medium',
+  stagingBannerTxt: { color: '#ffffff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  staleBanner:      { backgroundColor: COLORS.oroFondo, paddingVertical: 5, paddingHorizontal: 12, alignItems: 'center' },
+  staleBannerTxt:   { color: COLORS.oro, fontSize: 13, fontFamily: 'Montserrat_500Medium',
     textAlign: 'center' },
-});
+}));

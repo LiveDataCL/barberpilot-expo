@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator,
+  View, ScrollView, RefreshControl, ActivityIndicator,
 } from 'react-native';
-import { COLORS, fmt, fmtM, mesPeriodo } from '../constants';
+import { Text, hoja, tono } from '../tema';
+import { COLORS, fmt, fmtM, mesPeriodo, mesTexto } from '../constants';
 import { api } from '../services/api';
 import { getMetaBarbero, serviciosNecesarios } from '../services/metas';
 import { cargarIngresoPorServicio } from '../services/ingresoPorServicio';
@@ -60,31 +61,31 @@ export default function MesScreen({ barbero, catalogo }) {
       }
     >
       {/* Header mes */}
-      <Text style={s.mesTitle}>{mesPeriodo()}</Text>
+      <Text style={s.mesTitle}>{mesTexto(mesPeriodo())}</Text>
 
       {/* Stats */}
       <View style={s.grid2}>
         <View style={s.statCard}>
-          <Text style={s.statVal}>{n}</Text>
+          <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{n}</Text>
           <Text style={s.statLbl}>Servicios</Text>
         </View>
         <View style={[s.statCard, s.statGold]}>
-          <Text style={[s.statVal, { color: COLORS.gold }]}>${fmt(tk)}</Text>
+          <Text style={[s.statVal, { color: COLORS.gold }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(tk)}</Text>
           <Text style={s.statLbl}>Ticket prom.</Text>
         </View>
         <View style={[s.statCard, s.statGreen]}>
-          <Text style={[s.statVal, { color: COLORS.ok }]}>{fmtM(bb)}</Text>
+          <Text style={[s.statVal, { color: COLORS.ok }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{fmtM(bb)}</Text>
           <Text style={s.statLbl}>Mis ingresos</Text>
         </View>
         <View style={s.statCard}>
-          <Text style={s.statVal}>{ups}</Text>
+          <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{ups}</Text>
           <Text style={s.statLbl}>Upselling</Text>
         </View>
       </View>
 
       {/* Progreso meta */}
       <View style={s.card}>
-        <Text style={s.cardTitle}>PROGRESO HACIA LA META</Text>
+        <Text style={s.cardTitle}>Progreso hacia la meta</Text>
         <View style={s.metaRow}>
           <Text style={[s.metaVal, { color: COLORS.ok }]}>{fmtM(bb)}</Text>
           <View style={{ alignItems: 'flex-end' }}>
@@ -109,7 +110,7 @@ export default function MesScreen({ barbero, catalogo }) {
       {/* Top servicios */}
       {topSvc.length > 0 && (
         <View style={s.card}>
-          <Text style={s.cardTitle}>MIS SERVICIOS DEL MES</Text>
+          <Text style={s.cardTitle}>Mis servicios del mes</Text>
           {topSvc.map(([nom, cnt]) => {
             const pctSvc = n > 0 ? Math.round(cnt / n * 100) : 0;
             return (
@@ -132,38 +133,35 @@ export default function MesScreen({ barbero, catalogo }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   scroll:   { flex: 1, backgroundColor: COLORS.bg },
   content:  { padding: 18, paddingBottom: 32 },
   center:   { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
-  mesTitle: { fontSize: 13, color: COLORS.gold, letterSpacing: 3,
-    textTransform: 'uppercase', marginBottom: 16, fontFamily: 'Montserrat_500Medium' },
+  mesTitle: { fontSize: 15, color: COLORS.gold, marginBottom: 16, fontWeight: '700' },
 
   grid2:    { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
   statCard: { flex: 1, minWidth: '45%', backgroundColor: COLORS.s2, borderRadius: 14,
     borderWidth: 1, borderColor: COLORS.border, padding: 18 },
-  statGreen:{ backgroundColor: 'rgba(77,184,122,.07)', borderColor: 'rgba(77,184,122,.2)' },
-  statGold: { backgroundColor: 'rgba(201,168,76,.07)', borderColor: 'rgba(201,168,76,.2)' },
-  statVal:  { fontSize: 26, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
-  statLbl:  { fontSize: 12, color: COLORS.text3, marginTop: 4,
-    textTransform: 'uppercase', letterSpacing: 1, fontFamily: 'Montserrat_400Regular' },
+  statGreen:{ backgroundColor: tono('ok', 0.07), borderColor: tono('ok', 0.2) },
+  statGold: { backgroundColor: tono('gold', 0.07), borderColor: tono('gold', 0.2) },
+  statVal:  { fontSize: 20, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
+  statLbl:  { fontSize: 13, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_400Regular' },
 
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18, marginBottom: 14 },
-  cardTitle:{ fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 14, fontFamily: 'Montserrat_500Medium' },
+  cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
   metaRow:  { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'baseline', marginBottom: 10 },
-  metaVal:  { fontSize: 24, fontWeight: '600' },
-  metaTotal:{ fontSize: 13, color: COLORS.text3 },
+  metaVal:  { fontSize: 26, fontWeight: '600' },
+  metaTotal:{ fontSize: 15, color: COLORS.text3 },
 
   barBg:    { height: 8, backgroundColor: COLORS.border, borderRadius: 4, overflow: 'hidden' },
   barFill:  { height: 8, borderRadius: 4 },
-  barPct:   { fontSize: 13, color: COLORS.text2, marginTop: 8 },
-  barFalta: { fontSize: 13, color: COLORS.text3, marginTop: 4 },
+  barPct:   { fontSize: 15, color: COLORS.text2, marginTop: 8 },
+  barFalta: { fontSize: 15, color: COLORS.text3, marginTop: 4 },
 
   svcTopRow:{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  svcTopNom:{ fontSize: 14, color: COLORS.text, flex: 1 },
-  svcTopCnt:{ fontSize: 13, color: COLORS.text3, fontVariant: ['tabular-nums'] },
-});
+  svcTopNom:{ fontSize: 15, color: COLORS.text, flex: 1 },
+  svcTopCnt:{ fontSize: 15, color: COLORS.text3, fontVariant: ['tabular-nums'] },
+}));

@@ -4,15 +4,18 @@
 // the real commission of every sale, so the rates here are only for showing
 // a preview before saving. The tip is never part of the commission: it is
 // sent only as `propina`.
-import { COLORS } from '../constants';
+import { COLORS, tono } from '../tema/paleta.js';
 
 // Look per payment key (icon and color only — not business values).
 const ESTILO_PAGO = {
-  efectivo:      { icono: '💵', color: COLORS.ok,   bg: 'rgba(77,184,122,.15)' },
-  debito:        { icono: '💳', color: COLORS.blue, bg: 'rgba(85,130,212,.15)' },
-  transferencia: { icono: '📲', color: COLORS.gold, bg: 'rgba(201,168,76,.15)' },
+  efectivo:      { icono: '💵', color: 'ok' },
+  debito:        { icono: '💳', color: 'blue' },
+  transferencia: { icono: '📲', color: 'purple' },
 };
-const ESTILO_OTRO = { icono: '💳', color: COLORS.text2, bg: 'rgba(255,255,255,.06)' };
+const ESTILO_OTRO = { icono: '💳', color: 'text2' };
+// Read while rendering: the values follow the theme.
+export const colorPago = (clave) => COLORS[(ESTILO_PAGO[clave] || ESTILO_OTRO).color];
+export const fondoPago = (clave) => tono((ESTILO_PAGO[clave] || ESTILO_OTRO).color, 0.12);
 
 // Payment keys the server accepts, used only when the server list hasn't
 // arrived yet (no names or rates are assumed; the server still validates).
@@ -40,7 +43,7 @@ export function botonesPago(catalogo) {
   const activos = l ? l.filter(m => m.activo) : CLAVES_BASE.map(clave => ({ clave, etiqueta: ETIQUETA_BASE[clave] }));
   return activos.map(m => {
     const e = ESTILO_PAGO[m.clave] || ESTILO_OTRO;
-    return { id: m.clave, label: `${e.icono} ${m.etiqueta}`, color: e.color, bg: e.bg };
+    return { id: m.clave, label: `${e.icono}\n${m.etiqueta}`, color: colorPago(m.clave), bg: fondoPago(m.clave) };
   });
 }
 // Barber commission for a SERVICE: { com, bb, neg } or null when the rates

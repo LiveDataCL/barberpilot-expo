@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Image, Alert, ActivityIndicator, Dimensions, Switch,
+  View, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator, Dimensions, Switch,
 } from 'react-native';
+import { Text, TextInput, hoja, tono } from '../tema';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { API_URL, COLORS, SERVICIOS_FALLBACK, fmt, hoy } from '../constants';
 import { botonesPago, comisionPreview } from '../services/pagos';
 import { api, fetchAutenticado } from '../services/api';
@@ -15,10 +14,10 @@ const { width } = Dimensions.get('window');
 
 
 export default function RegistrarScreen({ barbero, catalogo }) {
-  const [sid, setSid]               = useState('s01');
+  const [sid, setSid]               = useState(null);   // nothing chosen: service and payment are always tapped
   const [precioLibre, setPrecioLibre] = useState('');
   const [nombreCustom, setNombreCustom] = useState('');
-  const [pago, setPago]             = useState('efectivo');
+  const [pago, setPago]             = useState(null);
   const [propina, setPropina]       = useState('');
   const [foto, setFoto]             = useState(null);
   const [enviando, setEnviando]     = useState(false);
@@ -38,8 +37,9 @@ export default function RegistrarScreen({ barbero, catalogo }) {
   // catalogo state. 'custom' (Especial…) has no server equivalent; it's a
   // local-only UI affordance, always appended by App.js's mapping.
   const SERVICIOS = (catalogo?.servicios && catalogo.servicios.length > 0) ? catalogo.servicios : SERVICIOS_FALLBACK;
-  const svc    = SERVICIOS.find((s) => s.id === sid) || SERVICIOS[0];
-  const precio = svc.id === 'custom' ? (parseInt(precioLibre) || 0) : svc.precio;
+  const svc    = SERVICIOS.find((s) => s.id === sid) || null;
+  const precio = !svc ? 0 : svc.id === 'custom' ? (parseInt(precioLibre) || 0) : svc.precio;
+  const falta  = !svc ? 'Elige el servicio' : !pago ? 'Elige la forma de pago' : null;
 
   // Gate the submit button on at least one resolved fetch attempt (success OR
   // failure) since app launch — not per screen mount, since the barber could
@@ -105,6 +105,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
 
   // ── Enviar ────────────────────────────────────────────────
   const enviar = async () => {
+    if (falta) { Alert.alert(falta); return; }
     if (precio <= 0) { Alert.alert('Falta el precio', 'Ingresa el precio del servicio'); return; }
     if (svc.id === 'custom' && !nombreCustom.trim()) {
       Alert.alert('Falta el nombre', 'Ingresa el nombre del servicio'); return;
@@ -187,9 +188,9 @@ export default function RegistrarScreen({ barbero, catalogo }) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setExito(true);
       setTimeout(() => {
-        setSid('s01'); setPrecioLibre(''); setNombreCustom('');
+        setSid(null); setPrecioLibre(''); setNombreCustom('');
         setClienteNombre('');
-        setPago('efectivo'); setPropina(''); setFoto(null);
+        setPago(null); setPropina(''); setFoto(null);
         setGuardarCliente(false); setCliNombre(''); setCliTel('');
         setCliCorreo(''); setCliNotas(''); setCliEncontrado(false); setExito(false);
       }, 2500);
@@ -202,7 +203,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
   // ── ÉXITO ─────────────────────────────────────────────────
   if (exito) return (
     <View style={[s.center, { backgroundColor: COLORS.bg }]}>
-      <Text style={{ fontSize: 60 }}>✅</Text>
+      <Text style={{ fontSize: 44 }}>✅</Text>
       <Text style={[s.exito1]}>¡Registrado!</Text>
       <Text style={s.exito2}>Esperando aprobación</Text>
     </View>
@@ -212,7 +213,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
     <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
       {/* SELECTOR SERVICIO */}
-      <Text style={s.sectionLbl}>SERVICIO</Text>
+      <Text style={s.sectionLbl}>Servicio</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.svcScroll}>
         {SERVICIOS.filter((x) => x.id !== 'custom').map((sv) => (
           <TouchableOpacity
@@ -220,11 +221,11 @@ export default function RegistrarScreen({ barbero, catalogo }) {
             style={[s.svcChip, sid === sv.id && s.svcChipOn]}
             onPress={() => { setSid(sv.id); Haptics.selectionAsync(); }}
           >
-            <Text style={[s.svcChipNom, sid === sv.id && { color: COLORS.gold }]} numberOfLines={2}>
+            <Text style={[s.svcChipNom, sid === sv.id && { color: COLORS.gold }]} numberOfLines={3}>
               {sv.nom}
             </Text>
             <Text style={[s.svcChipPrecio, sid === sv.id && { color: COLORS.gold2 }]}>
-              ${(sv.precio / 1000).toFixed(0)}K
+              ${fmt(sv.precio)}
             </Text>
           </TouchableOpacity>
         ))}
@@ -239,7 +240,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
       </ScrollView>
 
       {/* Campos custom */}
-      {svc.id === 'custom' && (
+      {svc && svc.id === 'custom' && (
         <View style={s.card}>
           <Text style={s.inputLbl}>Nombre del servicio</Text>
           <TextInput
@@ -255,7 +256,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
       )}
 
       {/* NOMBRE DEL CLIENTE */}
-      <Text style={[s.sectionLbl, { marginTop: 20 }]}>NOMBRE DEL CLIENTE (opcional)</Text>
+      <Text style={[s.sectionLbl, { marginTop: 20 }]}>Nombre del cliente (opcional)</Text>
       <TextInput
         style={[s.input, s.inputFull]}
         value={clienteNombre}
@@ -266,14 +267,14 @@ export default function RegistrarScreen({ barbero, catalogo }) {
       />
 
       {/* PROPINA */}
-      <Text style={[s.sectionLbl, { marginTop: 20 }]}>PROPINA (opcional)</Text>
+      <Text style={[s.sectionLbl, { marginTop: 20 }]}>Propina (opcional)</Text>
       <TextInput
         style={[s.input, s.inputFull]} value={propina} onChangeText={setPropina}
         keyboardType="numeric" placeholder="$0" placeholderTextColor={COLORS.text3}
       />
 
-      {/* FORMA DE PAGO */}
-      <Text style={[s.sectionLbl, { marginTop: 20 }]}>FORMA DE PAGO</Text>
+      {/* Forma de pago */}
+      <Text style={[s.sectionLbl, { marginTop: 20 }]}>Forma de pago</Text>
       <View style={s.pagoGrid}>
         {PAGOS.map((p) => (
           <TouchableOpacity
@@ -289,7 +290,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
       {/* FOTO TRANSFERENCIA */}
       {pago === 'transferencia' && (
         <View style={s.card}>
-          <Text style={s.inputLbl}>📎 Comprobante de transferencia</Text>
+          <Text style={s.inputLbl}>Comprobante de transferencia</Text>
           {foto ? (
             <View>
               <Image source={{ uri: foto.uri }} style={s.preview} resizeMode="cover" />
@@ -310,8 +311,8 @@ export default function RegistrarScreen({ barbero, catalogo }) {
       {/* CRM — DATOS DEL CLIENTE */}
       <View style={s.crmCard}>
         <View style={s.crmHeader}>
-          <View>
-            <Text style={s.crmTitle}>👤 Datos del cliente</Text>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={s.crmTitle}>Datos del cliente</Text>
             <Text style={s.crmSub}>¿El cliente autoriza guardar sus datos?</Text>
           </View>
           <Switch
@@ -326,19 +327,19 @@ export default function RegistrarScreen({ barbero, catalogo }) {
             <View style={{ position: 'relative' }}>
               <TextInput style={s.input} value={cliTel}
                 onChangeText={buscarClientePorTel}
-                placeholder="Telefono (busca cliente existente)"
+                placeholder="Teléfono (busca cliente existente)"
                 placeholderTextColor={COLORS.text3} keyboardType="phone-pad" />
               {cliBuscando && (
                 <ActivityIndicator size="small" color={COLORS.gold}
                   style={{ position: 'absolute', right: 14, top: 14 }} />
               )}
               {cliEncontrado && (
-                <View style={{ backgroundColor: 'rgba(77,184,122,.12)',
+                <View style={{ backgroundColor: tono('ok', 0.12),
                   borderRadius: 8, padding: 8, marginTop: 6,
                   flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ fontSize: 14 }}>OK</Text>
-                  <Text style={{ fontSize: 13, color: COLORS.ok }}>
-                    Cliente encontrado - datos cargados
+                  <Text style={{ fontSize: 15, color: COLORS.ok, fontWeight: '700' }}>✓</Text>
+                  <Text style={{ fontSize: 15, color: COLORS.ok }}>
+                    Cliente encontrado, datos cargados
                   </Text>
                 </View>
               )}
@@ -360,14 +361,14 @@ export default function RegistrarScreen({ barbero, catalogo }) {
 
       {/* PREVIEW BB */}
       <View style={s.preview2}>
-        <Text style={s.previewLbl}>RECIBES TÚ</Text>
-        <Text style={s.previewVal}>{bb == null ? 'se calcula al guardar' : `$${fmt(bb)}`}</Text>
-        <Text style={s.previewSub}>{com == null ? '' : `${Math.round(com * 100)}% comisión · $${fmt(precio)} servicio${(parseInt(propina) || 0) > 0 ? ' + propina' : ''}`}</Text>
+        <Text style={s.previewLbl}>Recibes tú</Text>
+        <Text style={s.previewVal}>{falta ? '—' : bb == null ? 'se calcula al guardar' : `$${fmt(bb)}`}</Text>
+        <Text style={s.previewSub}>{falta ? 'Elige servicio y forma de pago' : com == null ? '' : `${Math.round(com * 100)}% comisión · $${fmt(precio)} servicio${(parseInt(propina) || 0) > 0 ? ' + propina' : ''}`}</Text>
       </View>
 
       {/* BOTÓN ENVIAR */}
       <TouchableOpacity
-        style={[s.btnEnviar, preciosCargando && s.btnEnviarDisabled]}
+        style={[s.btnEnviar, falta && s.btnEnviarFalta, preciosCargando && s.btnEnviarDisabled]}
         onPress={enviar}
         disabled={enviando || preciosCargando}
         activeOpacity={0.8}
@@ -375,13 +376,13 @@ export default function RegistrarScreen({ barbero, catalogo }) {
         {enviando || preciosCargando
           ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <ActivityIndicator color={COLORS.bg} />
+              <ActivityIndicator color={COLORS.sobre} />
               {preciosCargando && !enviando && (
                 <Text style={s.btnEnviarTxt}>Actualizando precios…</Text>
               )}
             </View>
           )
-          : <Text style={s.btnEnviarTxt}>✓  Enviar para aprobación</Text>
+          : <Text style={[s.btnEnviarTxt, falta && { color: COLORS.text2 }]}>{falta || `Enviar $${fmt(precio + (parseInt(propina) || 0))} para aprobación`}</Text>
         }
       </TouchableOpacity>
 
@@ -389,29 +390,27 @@ export default function RegistrarScreen({ barbero, catalogo }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   scroll:    { flex: 1, backgroundColor: COLORS.bg },
   content:   { padding: 18, paddingBottom: 40 },
   center:    { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg, gap: 12 },
-  exito1:    { fontSize: 32, color: COLORS.ok, fontWeight: '500', letterSpacing: 2 },
-  exito2:    { fontSize: 16, color: COLORS.text3, letterSpacing: 1 },
+  exito1:    { fontSize: 32, color: COLORS.ok, fontWeight: '500' },
+  exito2:    { fontSize: 17, color: COLORS.text3 },
 
-  sectionLbl: { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 10 },
+  sectionLbl: { fontSize: 15, color: COLORS.text, marginBottom: 10, fontWeight: '700' },
 
   svcScroll: { marginHorizontal: -18, paddingLeft: 18, paddingBottom: 4 },
-  svcChip:   { width: 110, backgroundColor: COLORS.s2, borderRadius: 12,
+  svcChip:   { width: 124, backgroundColor: COLORS.s2, borderRadius: 12,
     borderWidth: 1, borderColor: COLORS.border, padding: 14, marginRight: 8,
     alignItems: 'center' },
-  svcChipOn: { backgroundColor: 'rgba(201,168,76,.1)', borderColor: COLORS.gold3 },
-  svcChipNom:   { fontSize: 13, color: COLORS.text2, textAlign: 'center',
-    fontWeight: '500', marginBottom: 4, lineHeight: 18 },
-  svcChipPrecio:{ fontSize: 16, color: COLORS.text3, fontWeight: '600' },
+  svcChipOn: { backgroundColor: tono('gold', 0.1), borderColor: COLORS.gold, borderWidth: 2 },
+  svcChipNom:   { fontSize: 15, color: COLORS.text2, textAlign: 'center',
+    fontWeight: '500', marginBottom: 4, lineHeight: 20 },
+  svcChipPrecio:{ fontSize: 17, color: COLORS.text3, fontWeight: '600' },
 
   card:      { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18, marginTop: 14 },
-  inputLbl:  { fontSize: 12, color: COLORS.text3, letterSpacing: 1.5,
-    textTransform: 'uppercase', marginBottom: 8 },
+  inputLbl:  { fontSize: 13, color: COLORS.text3, marginBottom: 8 },
   input:     { backgroundColor: COLORS.s2, borderRadius: 10, borderWidth: 1,
     borderColor: COLORS.border2, color: COLORS.text, fontSize: 17,
     padding: 14 },
@@ -419,37 +418,37 @@ const s = StyleSheet.create({
 
   pagoGrid:  { flexDirection: 'row', gap: 8 },
   pagoBtn:   { flex: 1, backgroundColor: COLORS.s2, borderRadius: 12,
-    borderWidth: 1.5, borderColor: COLORS.border2, padding: 14, alignItems: 'center' },
-  pagoBtnTxt:{ fontSize: 13, color: COLORS.text2, fontWeight: '600', textAlign: 'center' },
+    borderWidth: 1.5, borderColor: COLORS.border2, paddingVertical: 12, paddingHorizontal: 2, alignItems: 'center' },
+  pagoBtnTxt:{ fontSize: 13, lineHeight: 20, color: COLORS.text2, fontWeight: '600', textAlign: 'center' },
 
   btnFoto:   { borderRadius: 12, borderWidth: 1.5, borderColor: COLORS.border2,
     borderStyle: 'dashed', padding: 28, alignItems: 'center', gap: 8 },
   btnFotoIco:{ fontSize: 36 },
-  btnFotoTxt:{ fontSize: 16, color: COLORS.gold, fontWeight: '600' },
-  btnFotoSub:{ fontSize: 13, color: COLORS.text3 },
+  btnFotoTxt:{ fontSize: 17, color: COLORS.gold, fontWeight: '600' },
+  btnFotoSub:{ fontSize: 15, color: COLORS.text3 },
   preview:   { width: '100%', height: 200, borderRadius: 10, marginTop: 10 },
   btnFotoSmall: { marginTop: 10, padding: 10, alignItems: 'center' },
-  btnFotoSmallTxt: { color: COLORS.red, fontSize: 14 },
+  btnFotoSmallTxt: { color: COLORS.red, fontSize: 15 },
 
-  preview2:  { backgroundColor: 'rgba(77,184,122,.08)', borderRadius: 14,
-    borderWidth: 1, borderColor: 'rgba(77,184,122,.2)',
+  preview2:  { backgroundColor: tono('ok', 0.08), borderRadius: 14,
+    borderWidth: 1, borderColor: tono('ok', 0.2),
     padding: 22, alignItems: 'center', marginTop: 22 },
-  previewLbl:{ fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 6 },
-  previewVal:{ fontSize: 42, color: COLORS.ok, fontWeight: '500',
+  previewLbl:{ fontSize: 13, color: COLORS.text3, marginBottom: 6 },
+  previewVal:{ fontSize: 44, color: COLORS.ok, fontWeight: '500',
     fontVariant: ['tabular-nums'] },
-  previewSub:{ fontSize: 13, color: COLORS.text3, marginTop: 4 },
+  previewSub:{ fontSize: 15, color: COLORS.text3, marginTop: 4 },
 
   btnEnviar: { backgroundColor: COLORS.gold, borderRadius: 14,
     padding: 18, alignItems: 'center', marginTop: 22 },
   btnEnviarDisabled: { opacity: 0.55 },
-  btnEnviarTxt: { fontSize: 18, color: COLORS.bg, fontWeight: '700', letterSpacing: 1 },
+  btnEnviarFalta: { backgroundColor: COLORS.s3, borderWidth: 1, borderColor: COLORS.border2 },
+  btnEnviarTxt: { fontSize: 20, color: COLORS.sobre, fontWeight: '700' },
 
   crmCard:   { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 16, marginTop: 20 },
   crmHeader: { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center' },
-  crmTitle:  { fontSize: 15, color: COLORS.text, fontWeight: '600' },
-  crmSub:    { fontSize: 12, color: COLORS.text3, marginTop: 2 },
+  crmTitle:  { fontSize: 17, color: COLORS.text, fontWeight: '600' },
+  crmSub:    { fontSize: 13, color: COLORS.text3, marginTop: 2 },
   crmFields: { marginTop: 14, gap: 0 },
-});
+}));

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, RefreshControl,
-  ActivityIndicator, Dimensions,
+  View, ScrollView, RefreshControl, ActivityIndicator, Dimensions,
 } from 'react-native';
-import { fetchAutenticado } from '../services/api';
-import { API_URL, COLORS, fmt, mesPeriodo } from '../constants';
+import { Text, hoja, tono } from '../tema';
+import { api } from '../services/api';
+import { ventasBarbero } from '../services/ventas';
+import AvisoIncompleto from '../components/AvisoIncompleto';
+import { COLORS, fmt, fmtM, hoy, mesPeriodo, mesTexto } from '../constants';
 const { width } = Dimensions.get('window');
 const CHART_W = width - 36;
 
@@ -19,53 +21,32 @@ export default function TendenciasScreen({ barbero }) {
   const cargar = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      // Cargar último mes completo
+      // The barber's month in one request (GET /barbero/:bid/mes/:periodo).
       const desde = mesPeriodo() + '-01';
-      const hasta = new Date().toISOString().slice(0,10);
-      const dias = [];
-      let cur = new Date(desde + 'T12:00:00');
-      const fin = new Date(hasta + 'T12:00:00');
-      while (cur <= fin) {
-        dias.push(cur.toISOString().slice(0,10));
-        cur.setDate(cur.getDate()+1);
-      }
+      const { registros, faltan } = await ventasBarbero(api, barbero.bid, desde, hoy());
 
-      const results = await Promise.all(
-        dias.map(f =>
-          fetchAutenticado(`/registros/dia?fecha=${f}`)
-            .then(r => r.json()).catch(() => ({ok:false,registros:[]}))
-        )
-      );
-
-      // Acumular por hora y por día de semana
+      // Acumular por hora, por día de semana, y la cuenta real de cada hora en cada día (mapa de calor)
       const porHora  = {}; // { '10': { svc, fact } }
       const porDia   = {}; // { 0:lun, 1:mar... }
+      const porDiaHora = {}; // { '0-10': servicios }
       HORAS.forEach(h => { porHora[h] = { svc: 0, fact: 0 }; });
       [0,1,2,3,4,5,6].forEach(d => { porDia[d] = { svc: 0, fact: 0 }; });
 
-      let totalRegs = 0;
-      results.forEach((r, idx) => {
-        if (!r.ok || !r.registros) return;
-        const fecha = dias[idx];
-        const dow   = new Date(fecha + 'T12:00:00').getDay();
-        const dowIdx = dow === 0 ? 6 : dow - 1; // lunes=0
-
-        // Filtrar por barbero si no es admin
-        const regs = barbero ? r.registros.filter(x => x.bid === barbero.bid) : r.registros;
-        regs.forEach(reg => {
-          totalRegs++;
-          const hora = parseInt((reg.hora||'00:00').slice(0,2));
-          const ingreso = (reg.bb || 0) + (reg.propina || 0);
-          if (porHora[hora]) {
-            porHora[hora].svc++;
-            porHora[hora].fact += ingreso;
-          }
-          porDia[dowIdx].svc++;
-          porDia[dowIdx].fact += ingreso;
-        });
+      registros.forEach(reg => {
+        const dowIdx = (new Date(reg.fecha + 'T12:00:00').getDay() + 6) % 7; // lunes=0
+        const hora = parseInt((reg.hora||'00:00').slice(0,2), 10);
+        const ingreso = (reg.bb || 0) + (reg.propina || 0);
+        if (porHora[hora]) {
+          porHora[hora].svc++;
+          porHora[hora].fact += ingreso;
+          porDiaHora[dowIdx + '-' + hora] = (porDiaHora[dowIdx + '-' + hora] || 0) + 1;
+        }
+        porDia[dowIdx].svc++;
+        porDia[dowIdx].fact += ingreso;
       });
+      const totalRegs = registros.length;
 
-      setDatos({ porHora, porDia, totalRegs, diasCargados: dias.length });
+      setDatos({ porHora, porDia, porDiaHora, totalRegs, faltan });
     } catch {}
     setLoading(false);
     setRefreshing(false);
@@ -79,24 +60,24 @@ export default function TendenciasScreen({ barbero }) {
 
   if (!datos) return null;
 
-  const { porHora, porDia } = datos;
+  const { porHora, porDia, porDiaHora } = datos;
 
   // Máximos para escalar
-  const maxHoraSvc  = Math.max(...HORAS.map(h => porHora[h]?.svc||0), 1);
+  const maxCelda    = Math.max(...Object.values(porDiaHora), 1);
   const maxDiaSvc   = Math.max(...[0,1,2,3,4,5,6].map(d => porDia[d]?.svc||0), 1);
   const maxHoraFact = Math.max(...HORAS.map(h => porHora[h]?.fact||0), 1);
 
   const BAR_H = 120;
-  const horaBarW = (CHART_W - 40) / HORAS.length - 4;
-  const diaBarW  = (CHART_W - 40) / 7 - 6;
+  const horaBarW = (CHART_W - 86) / HORAS.length - 4;
+  const diaBarW  = (CHART_W - 86) / 7 - 4;
 
   // Color por intensidad (heatmap)
   const heatColor = (val, max) => {
     const pct = val / max;
     if (pct === 0) return COLORS.border;
-    if (pct < 0.25) return 'rgba(201,168,76,.2)';
-    if (pct < 0.5)  return 'rgba(201,168,76,.5)';
-    if (pct < 0.75) return 'rgba(201,168,76,.8)';
+    if (pct < 0.25) return tono('gold', 0.2);
+    if (pct < 0.5)  return tono('gold', 0.5);
+    if (pct < 0.75) return tono('gold', 0.8);
     return COLORS.gold;
   };
 
@@ -106,19 +87,20 @@ export default function TendenciasScreen({ barbero }) {
         onRefresh={() => { setRefreshing(true); cargar(true); }}
         tintColor={COLORS.gold} colors={[COLORS.gold]}/>}>
 
-      <Text style={s.titulo}>TENDENCIAS · {mesPeriodo()}</Text>
+      <Text style={s.titulo}>Tendencias de {mesTexto(mesPeriodo()).toLowerCase()}</Text>
       <Text style={s.sub}>{datos.totalRegs} servicios analizados</Text>
+      <AvisoIncompleto faltan={datos.faltan} onReintentar={() => cargar()} />
 
       {/* ── GRÁFICO POR HORA ───────────────────────────────── */}
       <View style={s.card}>
-        <Text style={s.cardTitle}>⏰ GANANCIAS POR HORA</Text>
+        <Text style={s.cardTitle}>Ganancias por hora</Text>
         <Text style={s.cardSub}>Identifica tus horas punta y valle</Text>
 
         <View style={s.chartWrap}>
           {/* Eje Y */}
           <View style={s.yAxis}>
-            <Text style={s.yLbl}>${fmt(maxHoraFact/1000)}K</Text>
-            <Text style={s.yLbl}>${fmt(maxHoraFact/2000)}K</Text>
+            <Text style={s.yLbl}>{fmtM(maxHoraFact)}</Text>
+            <Text style={s.yLbl}>{fmtM(maxHoraFact/2)}</Text>
             <Text style={s.yLbl}>$0</Text>
           </View>
           {/* Barras */}
@@ -162,7 +144,7 @@ export default function TendenciasScreen({ barbero }) {
 
       {/* ── GRÁFICO POR DÍA ────────────────────────────────── */}
       <View style={s.card}>
-        <Text style={s.cardTitle}>📅 SERVICIOS POR DÍA DE LA SEMANA</Text>
+        <Text style={s.cardTitle}>Servicios por día de la semana</Text>
         <Text style={s.cardSub}>¿Cuál es tu día más cargado?</Text>
 
         <View style={s.chartWrap}>
@@ -206,7 +188,7 @@ export default function TendenciasScreen({ barbero }) {
                     backgroundColor: heatColor(v, maxDiaSvc)
                   }]}/>
                 </View>
-                <Text style={s.diaSvc}>{v} svc</Text>
+                <Text style={s.diaSvc}>{v}</Text>
                 <Text style={s.diaFact}>${fmt(f)}</Text>
               </View>
             );
@@ -216,10 +198,10 @@ export default function TendenciasScreen({ barbero }) {
 
       {/* ── MAPA DE CALOR HORA × DÍA ───────────────────────── */}
       <View style={s.card}>
-        <Text style={s.cardTitle}>🗓 MAPA DE CALOR</Text>
+        <Text style={s.cardTitle}>Mapa de calor</Text>
         <Text style={s.cardSub}>Hora vs día de la semana</Text>
-        <Text style={{fontSize:12,color:COLORS.text3,marginBottom:10}}>
-          Más dorado = más actividad
+        <Text style={{fontSize:13,color:COLORS.text3,marginBottom:10}}>
+          Más intenso, más servicios
         </Text>
 
         {/* Header horas */}
@@ -227,7 +209,7 @@ export default function TendenciasScreen({ barbero }) {
           <View style={{width:32}}/>
           {HORAS.map(h => (
             <View key={h} style={{flex:1,alignItems:'center'}}>
-              <Text style={{fontSize:9,color:COLORS.text3}}>{h}</Text>
+              <Text style={{fontSize:13,color:COLORS.text3}}>{h}</Text>
             </View>
           ))}
         </View>
@@ -235,14 +217,9 @@ export default function TendenciasScreen({ barbero }) {
         {/* Filas por día */}
         {[0,1,2,3,4,5,6].map(d => (
           <View key={d} style={{flexDirection:'row',marginBottom:3,alignItems:'center'}}>
-            <Text style={{width:32,fontSize:10,color:COLORS.text3}}>{DIAS[d]}</Text>
+            <Text style={{width:32,fontSize:13,color:COLORS.text3}}>{DIAS[d]}</Text>
             {HORAS.map(h => {
-              // Simular datos hora×día desde porHora y porDia
-              const svcH = porHora[h]?.svc || 0;
-              const svcD = porDia[d]?.svc || 0;
-              const estimado = Math.round((svcH + svcD) / 2);
-              const maxEst = maxHoraSvc;
-              const bg = heatColor(estimado, maxEst);
+              const bg = heatColor(porDiaHora[d + '-' + h] || 0, maxCelda);
               return (
                 <View key={h} style={{flex:1,height:18,marginHorizontal:1,
                   borderRadius:3,backgroundColor:bg}}/>
@@ -256,38 +233,36 @@ export default function TendenciasScreen({ barbero }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   scroll:   { flex:1, backgroundColor:COLORS.bg },
   content:  { padding:18, paddingBottom:40 },
   center:   { flex:1, alignItems:'center', justifyContent:'center', backgroundColor:COLORS.bg },
-  titulo:   { fontSize:11, color:COLORS.text3, letterSpacing:2.5,
-    textTransform:'uppercase', marginBottom:4 },
-  sub:      { fontSize:13, color:COLORS.text2, marginBottom:16 },
+  titulo:   { fontSize:15, color:COLORS.text, marginBottom:4, fontWeight: '700' },
+  sub:      { fontSize:15, color:COLORS.text2, marginBottom:16 },
 
   card:     { backgroundColor:COLORS.s1, borderRadius:14, borderWidth:1,
     borderColor:COLORS.border, padding:18, marginBottom:14 },
-  cardTitle:{ fontSize:11, color:COLORS.text3, letterSpacing:2.5,
-    textTransform:'uppercase', marginBottom:4 },
-  cardSub:  { fontSize:13, color:COLORS.text2, marginBottom:14 },
+  cardTitle:{ fontSize:17, color:COLORS.text, marginBottom:4, fontWeight: '700' },
+  cardSub:  { fontSize:15, color:COLORS.text2, marginBottom:14 },
 
   chartWrap:{ flexDirection:'row', alignItems:'flex-end' },
-  yAxis:    { width:36, height:144, justifyContent:'space-between', alignItems:'flex-end',
+  yAxis:    { width:46, height:144, justifyContent:'space-between', alignItems:'flex-end',
     paddingRight:4 },
-  yLbl:     { fontSize:9, color:COLORS.text3 },
+  yLbl:     { fontSize:13, color:COLORS.text3 },
   barsWrap: { flex:1, flexDirection:'row', alignItems:'flex-end', gap:3 },
   barCol:   { alignItems:'center', justifyContent:'flex-end' },
   bar:      { borderTopLeftRadius:3, borderTopRightRadius:3 },
-  barLbl:   { fontSize:9, color:COLORS.text3, marginTop:4, textAlign:'center' },
-  puntaTag: { fontSize:10, marginBottom:2 },
+  barLbl:   { fontSize:13, color:COLORS.text3, marginTop:4, textAlign:'center' },
+  puntaTag: { fontSize:13, marginBottom:2 },
 
   legendRow:{ flexDirection:'row', alignItems:'center', gap:8, marginBottom:4 },
-  legendIco:{ fontSize:16 },
-  legendTxt:{ fontSize:13, color:COLORS.text2 },
+  legendIco:{ fontSize:17 },
+  legendTxt:{ fontSize:15, color:COLORS.text2 },
 
   diaRow:   { flexDirection:'row', alignItems:'center', marginBottom:8, gap:8 },
-  diaNom:   { fontSize:13, color:COLORS.text, width:52 },
+  diaNom:   { fontSize:15, color:COLORS.text, width:52 },
   diaBar:   { flex:1, height:8, backgroundColor:COLORS.border, borderRadius:4, overflow:'hidden' },
   diaBarFill:{ height:8, borderRadius:4 },
-  diaSvc:   { fontSize:12, color:COLORS.text3, width:44, textAlign:'right' },
-  diaFact:  { fontSize:12, color:COLORS.ok, width:70, textAlign:'right', fontWeight:'600' },
-});
+  diaSvc:   { fontSize:13, color:COLORS.text3, width:44, textAlign:'right' },
+  diaFact:  { fontSize:13, color:COLORS.ok, width:70, textAlign:'right', fontWeight:'600' },
+}));

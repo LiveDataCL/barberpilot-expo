@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  RefreshControl, ActivityIndicator, TextInput, Alert,
-  Dimensions, Modal,
+  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Dimensions, Modal,
 } from 'react-native';
+import { Text, TextInput, hoja, tono, legible } from '../tema';
 import { Ionicons } from '@expo/vector-icons';
-import { API_URL, COLORS, fmt, fmtM, hoy, SERVICIOS_FALLBACK } from '../constants';
+import { COLORS, fmt, hoy, diaTexto, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
+import SelectorTema from '../components/SelectorTema';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../services/api';
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
-import { botonesPago, comisionPreview, etiquetaPago } from '../services/pagos';
+import { botonesPago, comisionPreview } from '../services/pagos';
 const { width } = Dimensions.get('window');
 
 function minsHasta(hora) {
@@ -59,9 +59,9 @@ export default function AdminScreen({ onLogout, catalogo }) {
   const [refreshing, setRefreshing] = useState(false);
 
   // Registro de servicio por admin
-  const [regBid,     setRegBid]     = useState('b1');
-  const [regSid,     setRegSid]     = useState('s01');
-  const [regPago,    setRegPago]    = useState('efectivo');
+  const [regBid,     setRegBid]     = useState(null);   // nothing chosen: a tap without looking must not record a sale for someone else
+  const [regSid,     setRegSid]     = useState(null);
+  const [regPago,    setRegPago]    = useState(null);
   const [regPropina, setRegPropina] = useState('');
   const [regCustomNom, setRegCustomNom] = useState('');
   const [regCustomPrecio, setRegCustomPrecio] = useState('');
@@ -168,7 +168,9 @@ export default function AdminScreen({ onLogout, catalogo }) {
   // ── RENDER TABS ─────────────────────────────────────────────
 
   const registrarServicioAdmin = async () => {
-    const svc = SERVICIOS.find(s => s.id === regSid) || SERVICIOS[0];
+    const svc = SERVICIOS.find(s => s.id === regSid);
+    const falta = !regBid ? 'Elige el barbero' : !svc ? 'Elige el servicio' : !regPago ? 'Elige la forma de pago' : null;
+    if (falta) { Alert.alert(falta); return; }
     const precio = svc.id === 'custom' ? (parseInt(regCustomPrecio)||0) : svc.precio;
     if (precio <= 0) { Alert.alert('Falta el precio'); return; }
     const b = barberos.find(x => x.bid === regBid);
@@ -194,7 +196,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
         setRegExito(true);
         setRegPropina(''); setRegCustomNom(''); setRegCustomPrecio('');
         await sendPushToBarber(regBid, '✂️ Nuevo servicio', svc.id==='custom' ? regCustomNom : svc.nom);
-        setTimeout(() => setRegExito(false), 2500);
+        setTimeout(() => { setRegExito(false); setRegBid(null); setRegSid(null); setRegPago(null); }, 2500);
         cargar(true);
       }
     } catch (e) { Alert.alert('Error al registrar', e.message || 'Intenta de nuevo.'); }
@@ -295,8 +297,9 @@ export default function AdminScreen({ onLogout, catalogo }) {
   };
 
   const renderRegistrar = () => {
-    const svc    = SERVICIOS.find(s => s.id === regSid) || SERVICIOS[0];
-    const precio = svc.id === 'custom' ? (parseInt(regCustomPrecio) || 0) : svc.precio;
+    const svc    = SERVICIOS.find(s => s.id === regSid) || null;
+    const falta  = !regBid ? 'Elige el barbero' : !svc ? 'Elige el servicio' : !regPago ? 'Elige la forma de pago' : null;
+    const precio = !svc ? 0 : svc.id === 'custom' ? (parseInt(regCustomPrecio) || 0) : svc.precio;
     // Preview from the server's rates; "Recibe" = commission + tip, shown as such.
     const prevV  = comisionPreview(catalogo, regPago, precio);
     const com    = prevV ? prevV.com : null;
@@ -305,9 +308,9 @@ export default function AdminScreen({ onLogout, catalogo }) {
     if (regExito) {
       return (
         <View style={s.center}>
-          <Text style={{ fontSize: 48, marginBottom: 12 }}>OK</Text>
+          <Ionicons name="checkmark-circle" size={64} color={COLORS.ok} style={{ marginBottom: 12 }} />
           <Text style={{ fontSize: 20, color: COLORS.ok, fontWeight: '600' }}>Registrado</Text>
-          <Text style={{ fontSize: 14, color: COLORS.text3, marginTop: 6 }}>
+          <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 6 }}>
             Asignado a {barberos.find(b => b.bid === regBid) ? barberos.find(b => b.bid === regBid).nombre : regBid}
           </Text>
         </View>
@@ -317,49 +320,49 @@ export default function AdminScreen({ onLogout, catalogo }) {
       <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }}
         contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
-        <Text style={s.secLbl}>ASIGNAR A BARBERO</Text>
+        <Text style={s.secLbl}>¿Quién atendió?</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 18 }}>
           {barberos.map(function(b) {
             return (
               <TouchableOpacity key={b.bid}
-                style={[s.accionCard, regBid === b.bid && { borderColor: b.color, backgroundColor: 'rgba(201,168,76,.08)' }]}
+                style={[s.accionCard, regBid === b.bid && { borderColor: legible(b.color), backgroundColor: tono('gold', 0.08) }]}
                 onPress={function() { setRegBid(b.bid); }}>
-                <View style={[s.accionAvatar, { backgroundColor: b.bg }]}>
-                  <Text style={[s.accionLetra, { color: b.color }]}>{b.letra}</Text>
+                <View style={[s.accionAvatar, { backgroundColor: tono(legible(b.color), 0.14) }]}>
+                  <Text style={[s.accionLetra, { color: legible(b.color) }]}>{b.letra}</Text>
                 </View>
-                <Text style={[s.accionNom, regBid === b.bid && { color: b.color }]}>{b.nombre}</Text>
+                <Text style={[s.accionNom, regBid === b.bid && { color: legible(b.color) }]}>{b.nombre}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <Text style={s.secLbl}>SERVICIO</Text>
+        <Text style={s.secLbl}>Servicio</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           style={{ marginHorizontal: -18, paddingLeft: 18, marginBottom: 16 }}>
           {SERVICIOS.filter(function(sv) { return sv.id !== 'custom'; }).map(function(sv) {
             return (
               <TouchableOpacity key={sv.id}
-                style={{ width: 105, backgroundColor: regSid === sv.id ? 'rgba(201,168,76,.12)' : COLORS.s2,
+                style={{ width: 124, minHeight: 72, justifyContent: 'center', backgroundColor: regSid === sv.id ? tono('gold', 0.12) : COLORS.s2,
                   borderRadius: 12, borderWidth: 1,
                   borderColor: regSid === sv.id ? COLORS.gold : COLORS.border,
                   padding: 12, marginRight: 8, alignItems: 'center' }}
                 onPress={function() { setRegSid(sv.id); }}>
-                <Text style={{ fontSize: 12, color: regSid === sv.id ? COLORS.gold : COLORS.text2,
+                <Text style={{ fontSize: 13, color: regSid === sv.id ? COLORS.gold : COLORS.text2,
                   textAlign: 'center', fontWeight: '500', marginBottom: 4 }}>{sv.nom}</Text>
-                <Text style={{ fontSize: 14, color: regSid === sv.id ? COLORS.gold2 : COLORS.text3,
-                  fontWeight: '600' }}>{'$' + sv.precio / 1000 + 'K'}</Text>
+                <Text style={{ fontSize: 15, color: regSid === sv.id ? COLORS.gold2 : COLORS.text3,
+                  fontWeight: '600' }}>{'$' + fmt(sv.precio)}</Text>
               </TouchableOpacity>
             );
           })}
           <TouchableOpacity
-            style={{ width: 105, backgroundColor: regSid === 'custom' ? 'rgba(201,168,76,.12)' : COLORS.s2,
+            style={{ width: 124, minHeight: 72, justifyContent: 'center', backgroundColor: regSid === 'custom' ? tono('gold', 0.12) : COLORS.s2,
               borderRadius: 12, borderWidth: 1,
               borderColor: regSid === 'custom' ? COLORS.gold : COLORS.border,
               padding: 12, marginRight: 18, alignItems: 'center' }}
             onPress={function() { setRegSid('custom'); }}>
-            <Text style={{ fontSize: 12, color: regSid === 'custom' ? COLORS.gold : COLORS.text2,
+            <Text style={{ fontSize: 13, color: regSid === 'custom' ? COLORS.gold : COLORS.text2,
               textAlign: 'center', fontWeight: '500', marginBottom: 4 }}>Especial</Text>
-            <Text style={{ fontSize: 14, color: COLORS.text3 }}>Libre</Text>
+            <Text style={{ fontSize: 15, color: COLORS.text3 }}>Libre</Text>
           </TouchableOpacity>
         </ScrollView>
 
@@ -373,55 +376,54 @@ export default function AdminScreen({ onLogout, catalogo }) {
           </View>
         )}
 
-        <Text style={s.secLbl}>FORMA DE PAGO</Text>
+        <Text style={s.secLbl}>Forma de pago</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
           {PAGOS.map(function(p) {
             return (
               <TouchableOpacity key={p.id}
-                style={{ flex: 1, padding: 12, borderRadius: 12, borderWidth: 1.5,
+                style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 2, borderRadius: 12, borderWidth: 1.5,
                   alignItems: 'center',
                   borderColor: regPago === p.id ? p.color : COLORS.border2,
-                  backgroundColor: regPago === p.id ? 'rgba(77,184,122,.08)' : COLORS.s2 }}
+                  backgroundColor: regPago === p.id ? p.bg : COLORS.s2 }}
                 onPress={function() { setRegPago(p.id); }}>
-                <Text style={{ fontSize: 12, color: regPago === p.id ? p.color : COLORS.text2,
+                <Text style={{ fontSize: 13, lineHeight: 20, textAlign: 'center', color: regPago === p.id ? p.color : COLORS.text2,
                   fontWeight: '600' }}>{p.label}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <Text style={s.secLbl}>PROPINA (OPCIONAL)</Text>
+        <Text style={s.secLbl}>Propina (opcional)</Text>
         <TextInput style={[s.input, { marginBottom: 16 }]} value={regPropina}
           onChangeText={setRegPropina} placeholder="$0"
           placeholderTextColor={COLORS.text3} keyboardType="numeric" />
 
-        <View style={{ backgroundColor: 'rgba(77,184,122,.08)', borderRadius: 14,
-          borderWidth: 1, borderColor: 'rgba(77,184,122,.2)',
+        <View style={{ backgroundColor: tono('ok', 0.08), borderRadius: 14,
+          borderWidth: 1, borderColor: tono('ok', 0.2),
           padding: 20, alignItems: 'center', marginBottom: 18 }}>
-          <Text style={{ fontSize: 11, color: COLORS.text3, letterSpacing: 2,
-            textTransform: 'uppercase', marginBottom: 6 }}>
-            {'RECIBE ' + (barberos.find(function(b) { return b.bid === regBid; }) || {}).nombre}
+          <Text style={{ fontSize: 13, color: COLORS.text3, marginBottom: 6 }}>
+            {falta ? 'Recibe el barbero' : 'Recibe ' + (barberos.find(function(b) { return b.bid === regBid; }) || {}).nombre}
           </Text>
-          <Text style={{ fontSize: 40, color: COLORS.ok, fontWeight: '500' }}>{bb == null ? 'al guardar' : '$' + fmt(bb)}</Text>
-          <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 4 }}>
+          <Text style={{ fontSize: 44, color: COLORS.ok, fontWeight: '500' }}>{falta ? '—' : bb == null ? 'al guardar' : '$' + fmt(bb)}</Text>
+          <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 4 }}>
             {com == null ? '' : Math.round(com * 100) + '% sobre $' + fmt(precio) + ((parseInt(regPropina) || 0) > 0 ? ' + propina' : '')}
           </Text>
         </View>
 
         <TouchableOpacity
-          style={{ backgroundColor: COLORS.gold, borderRadius: 14, padding: 18, alignItems: 'center',
-            opacity: (regEnviando || preciosCargando) ? 0.55 : 1 }}
+          style={[{ backgroundColor: COLORS.gold, borderRadius: 14, padding: 18, alignItems: 'center' },
+            falta && s.apagado, (regEnviando || preciosCargando) && { opacity: 0.55 }]}
           onPress={registrarServicioAdmin} disabled={regEnviando || preciosCargando}>
           {regEnviando || preciosCargando
             ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <ActivityIndicator color={COLORS.bg} />
+                <ActivityIndicator color={COLORS.sobre} />
                 {preciosCargando && !regEnviando && (
-                  <Text style={{ fontSize: 15, color: COLORS.bg, fontWeight: '700' }}>Actualizando precios…</Text>
+                  <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Actualizando precios…</Text>
                 )}
               </View>
             )
-            : <Text style={{ fontSize: 17, color: COLORS.bg, fontWeight: '700' }}>Registrar servicio</Text>
+            : <Text style={{ fontSize: 17, color: falta ? COLORS.text2 : COLORS.sobre, fontWeight: '700' }}>{falta || 'Registrar $' + fmt(precio + (parseInt(regPropina) || 0))}</Text>
           }
         </TouchableOpacity>
       </ScrollView>
@@ -445,11 +447,11 @@ export default function AdminScreen({ onLogout, catalogo }) {
       }
       return (
         <View style={s.center}>
-          <Text style={{ fontSize: 48, marginBottom: 12 }}>OK</Text>
+          <Ionicons name="checkmark-circle" size={64} color={COLORS.ok} style={{ marginBottom: 12 }} />
           <Text style={{ fontSize: 20, color: COLORS.ok, fontWeight: '600' }}>
             {titulo}
           </Text>
-          <Text style={{ fontSize: 14, color: COLORS.text3, marginTop: 6, textAlign: 'center', paddingHorizontal: 24 }}>
+          <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 6, textAlign: 'center', paddingHorizontal: 24 }}>
             {detalle}
           </Text>
         </View>
@@ -459,7 +461,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
       <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }}
         contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
-        <Text style={s.secLbl}>TELÉFONO (OPCIONAL)</Text>
+        <Text style={s.secLbl}>Teléfono (opcional)</Text>
         <View style={{ position: 'relative', marginBottom: 14 }}>
           <TextInput style={s.input} value={recTel}
             onChangeText={buscarTelRecepcion}
@@ -472,12 +474,12 @@ export default function AdminScreen({ onLogout, catalogo }) {
         </View>
 
         {recUltimaVisita && (
-          <View style={{ backgroundColor: 'rgba(77,184,122,.08)', borderRadius: 10,
-            borderWidth: 1, borderColor: 'rgba(77,184,122,.2)', padding: 12, marginBottom: 14 }}>
-            <Text style={{ fontSize: 12, color: COLORS.ok, fontWeight: '600', marginBottom: 2 }}>
+          <View style={{ backgroundColor: tono('ok', 0.08), borderRadius: 10,
+            borderWidth: 1, borderColor: tono('ok', 0.2), padding: 12, marginBottom: 14 }}>
+            <Text style={{ fontSize: 13, color: COLORS.ok, fontWeight: '600', marginBottom: 2 }}>
               Cliente conocido · {recUltimaVisita.visitas} visita{recUltimaVisita.visitas === 1 ? '' : 's'}
             </Text>
-            <Text style={{ fontSize: 12, color: COLORS.text2 }}>
+            <Text style={{ fontSize: 13, color: COLORS.text2 }}>
               {'Última visita: ' + (recUltimaVisita.relativo || '—')
                 + (recUltimaVisita.barbero ? ' · ' + recUltimaVisita.barbero : '')
                 + (recUltimaVisita.bebida ? ' · ' + recUltimaVisita.bebida : '')}
@@ -485,17 +487,17 @@ export default function AdminScreen({ onLogout, catalogo }) {
           </View>
         )}
 
-        <Text style={s.secLbl}>NOMBRE *</Text>
+        <Text style={s.secLbl}>Nombre *</Text>
         <TextInput style={[s.input, { marginBottom: 16 }]} value={recNombre}
           onChangeText={setRecNombre} placeholder="Nombre del cliente"
           placeholderTextColor={COLORS.text3} />
 
-        <Text style={s.secLbl}>BARBERO</Text>
+        <Text style={s.secLbl}>Barbero</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 18 }}>
           <TouchableOpacity
-            style={[s.accionCard, recBid === 'any' && { borderColor: COLORS.gold, backgroundColor: 'rgba(201,168,76,.08)' }]}
+            style={[s.accionCard, recBid === 'any' && { borderColor: COLORS.gold, backgroundColor: tono('gold', 0.08) }]}
             onPress={function() { setRecBid('any'); }}>
-            <View style={[s.accionAvatar, { backgroundColor: 'rgba(201,168,76,.18)' }]}>
+            <View style={[s.accionAvatar, { backgroundColor: tono('gold', 0.18) }]}>
               <Text style={[s.accionLetra, { color: COLORS.gold }]}>⚡</Text>
             </View>
             <Text style={[s.accionNom, recBid === 'any' && { color: COLORS.gold }]}>Primer disponible</Text>
@@ -503,24 +505,24 @@ export default function AdminScreen({ onLogout, catalogo }) {
           {barberos.map(function(b) {
             return (
               <TouchableOpacity key={b.bid}
-                style={[s.accionCard, recBid === b.bid && { borderColor: b.color, backgroundColor: 'rgba(201,168,76,.08)' }]}
+                style={[s.accionCard, recBid === b.bid && { borderColor: legible(b.color), backgroundColor: tono('gold', 0.08) }]}
                 onPress={function() { setRecBid(b.bid); }}>
-                <View style={[s.accionAvatar, { backgroundColor: b.bg }]}>
-                  <Text style={[s.accionLetra, { color: b.color }]}>{b.letra}</Text>
+                <View style={[s.accionAvatar, { backgroundColor: tono(legible(b.color), 0.14) }]}>
+                  <Text style={[s.accionLetra, { color: legible(b.color) }]}>{b.letra}</Text>
                 </View>
-                <Text style={[s.accionNom, recBid === b.bid && { color: b.color }]}>{b.nombre}</Text>
+                <Text style={[s.accionNom, recBid === b.bid && { color: legible(b.color) }]}>{b.nombre}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <Text style={s.secLbl}>SERVICIO *</Text>
+        <Text style={s.secLbl}>Servicio *</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           style={{ marginHorizontal: -18, paddingLeft: 18, marginBottom: 16 }}>
           {SERVICIOS.filter(function(sv) { return sv.id !== 'custom'; }).map(function(sv) {
             return (
               <TouchableOpacity key={sv.id}
-                style={{ width: 105, backgroundColor: recSvcNom === sv.nom ? 'rgba(201,168,76,.12)' : COLORS.s2,
+                style={{ width: 124, minHeight: 72, justifyContent: 'center', backgroundColor: recSvcNom === sv.nom ? tono('gold', 0.12) : COLORS.s2,
                   borderRadius: 12, borderWidth: 1,
                   borderColor: recSvcNom === sv.nom ? COLORS.gold : COLORS.border,
                   padding: 12, marginRight: 8, alignItems: 'center', justifyContent: 'center' }}
@@ -531,14 +533,14 @@ export default function AdminScreen({ onLogout, catalogo }) {
                   // it would silently break that match.
                   setRecSvcNom(sv.nom);
                 }}>
-                <Text style={{ fontSize: 12, color: recSvcNom === sv.nom ? COLORS.gold : COLORS.text2,
+                <Text style={{ fontSize: 13, color: recSvcNom === sv.nom ? COLORS.gold : COLORS.text2,
                   textAlign: 'center', fontWeight: '500' }}>{sv.nom}</Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
 
-        <Text style={s.secLbl}>BEBIDA (OPCIONAL)</Text>
+        <Text style={s.secLbl}>Bebida (opcional)</Text>
         <TextInput style={[s.input, { marginBottom: 20 }]} value={recBebida}
           onChangeText={setRecBebida} placeholder="Ej: Café, agua…"
           placeholderTextColor={COLORS.text3} />
@@ -548,8 +550,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
             opacity: recEnviando ? 0.55 : 1 }}
           onPress={registrarRecepcion} disabled={recEnviando}>
           {recEnviando
-            ? <ActivityIndicator color={COLORS.bg} />
-            : <Text style={{ fontSize: 17, color: COLORS.bg, fontWeight: '700' }}>Registrar e iniciar</Text>
+            ? <ActivityIndicator color={COLORS.sobre} />
+            : <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Registrar e iniciar</Text>
           }
         </TouchableOpacity>
       </ScrollView>
@@ -560,11 +562,11 @@ export default function AdminScreen({ onLogout, catalogo }) {
   // The state comes from the server. Mapping from the server's state to the words on screen:
   const etiquetaSilla = (b) => {
     if (b.state === 'cortando') return (b.estimated_end && b.remaining_min > 0)
-      ? 'Cortando · termina ~' + b.estimated_end : 'Cortando · termina en breve';
+      ? 'Cortando, termina ' + b.estimated_end : 'Cortando, termina en breve';
     if (b.state === 'espera') return 'Con cliente en espera';
     if (b.state === 'siguiente') return 'Siguiente';
     if (b.state === 'disponible') return 'Disponible';
-    if (b.state === 'ausente') return 'Ausente' + (b.return_at ? ' · vuelve ~' + b.return_at : '');
+    if (b.state === 'ausente') return 'Ausente' + (b.return_at ? ', vuelve ' + b.return_at : '');
     return '—';
   };
   // The server sends first names, not queue ids: the queue id comes from the barber list (same first name).
@@ -630,40 +632,40 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const largo = sinCobroMotivo.trim().length;
     return (
       <Modal visible transparent animationType="slide" onRequestClose={cerrarSinCobroSheet}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.6)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: COLORS.velo, justifyContent: 'flex-end' }}>
           <ScrollView style={{ maxHeight: '90%' }} contentContainerStyle={{ backgroundColor: COLORS.s1, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 }}>
-            <Text style={s.secLbl}>CERRAR SIN COBRO · {sinCobro.barbero ? sinCobro.barbero.nombre : ''}</Text>
-            <Text style={{ fontSize: 18, color: COLORS.text, fontWeight: '600' }}>{sinCobro.entry.client_name || 'Cliente'}</Text>
-            <Text style={{ fontSize: 14, color: COLORS.text2, marginTop: 2, marginBottom: 14 }}>{sinCobro.entry.service}</Text>
-            <Text style={{ fontSize: 13, color: COLORS.text3, marginBottom: 10 }}>Este servicio no se cobra. Queda fuera de las ventas, de los tiempos y de los conteos, con el motivo y tu nombre.</Text>
+            <Text style={s.secLbl}>Cerrar sin cobro: {sinCobro.barbero ? sinCobro.barbero.nombre : ''}</Text>
+            <Text style={{ fontSize: 20, color: COLORS.text, fontWeight: '600' }}>{sinCobro.entry.client_name || 'Cliente'}</Text>
+            <Text style={{ fontSize: 15, color: COLORS.text2, marginTop: 2, marginBottom: 14 }}>{sinCobro.entry.service}</Text>
+            <Text style={{ fontSize: 15, color: COLORS.text3, marginBottom: 10 }}>Este servicio no se cobra. Queda fuera de las ventas, de los tiempos y de los conteos, con el motivo y tu nombre.</Text>
 
             <Text style={s.cardTitle}>Motivo</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               {MOTIVOS_RAPIDOS.map((m) => (
                 <TouchableOpacity key={m} disabled={sinCobroBusy} onPress={() => setSinCobroMotivo(m)}
-                  style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 12, borderWidth: 1,
-                    borderColor: sinCobroMotivo === m ? COLORS.gold : COLORS.border, backgroundColor: sinCobroMotivo === m ? 'rgba(201,168,76,.12)' : COLORS.s2 }}>
+                  style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 12, borderWidth: 1,
+                    borderColor: sinCobroMotivo === m ? COLORS.gold : COLORS.border, backgroundColor: sinCobroMotivo === m ? tono('gold', 0.12) : COLORS.s2 }}>
                   <Text style={{ color: sinCobroMotivo === m ? COLORS.gold : COLORS.text2, fontWeight: '600' }}>{m}</Text>
                 </TouchableOpacity>
               ))}
             </View>
             <TextInput value={sinCobroMotivo} onChangeText={setSinCobroMotivo} maxLength={120} editable={!sinCobroBusy}
-              placeholder="Escribe el motivo (5 a 120 caracteres)" placeholderTextColor={COLORS.text3}
-              style={{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2,
-                color: COLORS.text, paddingHorizontal: 12, fontSize: 16 }} />
-            <Text style={{ fontSize: 12, color: COLORS.text3, marginTop: 4 }}>{largo}/120</Text>
+              placeholder="Escribe el motivo" placeholderTextColor={COLORS.text3}
+              style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2,
+                color: COLORS.text, paddingHorizontal: 12, fontSize: 17 }} />
+            <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 4 }}>{largo}/120</Text>
 
-            {!val.ok && largo > 0 && <Text style={{ fontSize: 13, color: COLORS.text2, marginTop: 8 }}>{val.mensaje}</Text>}
-            {sinCobroMsg && <Text style={{ fontSize: 14, color: COLORS.red, marginTop: 10 }}>{sinCobroMsg.texto}</Text>}
+            {!val.ok && largo > 0 && <Text style={{ fontSize: 15, color: COLORS.text2, marginTop: 8 }}>{val.mensaje}</Text>}
+            {sinCobroMsg && <Text style={{ fontSize: 15, color: COLORS.red, marginTop: 10 }}>{sinCobroMsg.texto}</Text>}
 
             <TouchableOpacity disabled={!val.ok || sinCobroBusy} onPress={confirmarSinCobro}
-              style={{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center',
-                opacity: (!val.ok || sinCobroBusy) ? 0.5 : 1 }}>
+              style={[{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
+                !val.ok && s.apagado, sinCobroBusy && { opacity: 0.55 }]}>
               {sinCobroBusy
-                ? <ActivityIndicator color={COLORS.bg} />
-                : <Text style={{ fontSize: 17, color: COLORS.bg, fontWeight: '700' }}>Cerrar sin cobro</Text>}
+                ? <ActivityIndicator color={COLORS.sobre} />
+                : <Text style={{ fontSize: 17, color: val.ok ? COLORS.sobre : COLORS.text2, fontWeight: '700' }}>Cerrar sin cobro</Text>}
             </TouchableOpacity>
-            <TouchableOpacity disabled={sinCobroBusy} onPress={cerrarSinCobroSheet} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+            <TouchableOpacity disabled={sinCobroBusy} onPress={cerrarSinCobroSheet} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
               <Text style={{ color: COLORS.text3 }}>Volver</Text>
             </TouchableOpacity>
           </ScrollView>
@@ -697,29 +699,29 @@ export default function AdminScreen({ onLogout, catalogo }) {
     const est = estadoCobro({ catalogo, servicio: entry.service, pago: cobroPago, propina, busy: cobroBusy });
     const fila = (etq, val, color) => (
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
-        <Text style={{ fontSize: 14, color: COLORS.text2 }}>{etq}</Text>
-        <Text style={{ fontSize: 14, color: color || COLORS.text, fontWeight: '600' }}>{val}</Text>
+        <Text style={{ fontSize: 15, color: COLORS.text2 }}>{etq}</Text>
+        <Text style={{ fontSize: 15, color: color || COLORS.text, fontWeight: '600' }}>{val}</Text>
       </View>
     );
     const chip = (on, onPress, texto) => (
       <TouchableOpacity disabled={cobroBusy} onPress={onPress}
-        style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 12, borderWidth: 1,
-          borderColor: on ? COLORS.gold : COLORS.border, backgroundColor: on ? 'rgba(201,168,76,.12)' : COLORS.s2 }}>
+        style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 12, borderWidth: 1,
+          borderColor: on ? COLORS.gold : COLORS.border, backgroundColor: on ? tono('gold', 0.12) : COLORS.s2 }}>
         <Text style={{ color: on ? COLORS.gold : COLORS.text2, fontWeight: '600' }}>{texto}</Text>
       </TouchableOpacity>
     );
     return (
       <Modal visible transparent animationType="slide" onRequestClose={cerrarCobro}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.6)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: COLORS.velo, justifyContent: 'flex-end' }}>
           <ScrollView style={{ maxHeight: '90%' }} contentContainerStyle={{ backgroundColor: COLORS.s1, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 }}>
-            <Text style={s.secLbl}>COBRAR SERVICIO · {cobro.barbero ? cobro.barbero.nombre : ''}</Text>
-            <Text style={{ fontSize: 18, color: COLORS.text, fontWeight: '600' }}>{entry.client_name || 'Cliente'}</Text>
-            <Text style={{ fontSize: 14, color: COLORS.text2, marginTop: 2, marginBottom: 14 }}>{entry.service}</Text>
+            <Text style={s.secLbl}>Cobrar servicio de {cobro.barbero ? cobro.barbero.nombre : ''}</Text>
+            <Text style={{ fontSize: 20, color: COLORS.text, fontWeight: '600' }}>{entry.client_name || 'Cliente'}</Text>
+            <Text style={{ fontSize: 15, color: COLORS.text2, marginTop: 2, marginBottom: 14 }}>{entry.service}</Text>
 
             <Text style={s.cardTitle}>Método de pago</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
               {est.metodos.length === 0
-                ? <Text style={{ fontSize: 13, color: COLORS.text3 }}>{catalogo && catalogo.cargando ? 'Cargando métodos de pago…' : 'Sin métodos de pago configurados.'}</Text>
+                ? <Text style={{ fontSize: 15, color: COLORS.text3 }}>{catalogo && catalogo.cargando ? 'Cargando métodos de pago…' : 'Sin métodos de pago configurados.'}</Text>
                 : est.metodos.map((m) => chip(cobroPago === m.clave, () => setCobroPago(m.clave),
                     m.label))}
             </View>
@@ -733,8 +735,8 @@ export default function AdminScreen({ onLogout, catalogo }) {
               <TextInput value={cobroOtro} onChangeText={(t) => setCobroOtro(t.replace(/[^0-9]/g, ''))}
                 keyboardType="number-pad" placeholder="Monto de la propina" placeholderTextColor={COLORS.text3}
                 editable={!cobroBusy}
-                style={{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2,
-                  color: COLORS.text, paddingHorizontal: 12, fontSize: 16, marginBottom: 8 }} />
+                style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2,
+                  color: COLORS.text, paddingHorizontal: 12, fontSize: 17, marginBottom: 8 }} />
             )}
 
             <View style={[s.card, { marginTop: 10 }]}>
@@ -743,24 +745,24 @@ export default function AdminScreen({ onLogout, catalogo }) {
                   {fila('Monto del servicio', est.resumen.textoMonto)}
                   {fila('Barbero recibe', est.resumen.textoBarbero, COLORS.ok)}
                   {fila('Negocio retiene', est.resumen.textoNegocio, COLORS.gold)}
-                  {est.resumen.propina > 0 && <Text style={{ fontSize: 12, color: COLORS.text3, marginTop: 4 }}>La propina va completa al barbero.</Text>}
+                  {est.resumen.propina > 0 && <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 4 }}>La propina va completa al barbero.</Text>}
                 </>
               ) : (
-                <Text style={{ fontSize: 14, color: COLORS.text2 }}>{est.motivo}</Text>
+                <Text style={{ fontSize: 15, color: COLORS.text2 }}>{est.motivo}</Text>
               )}
             </View>
 
-            {est.motivo && est.resumen && <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 10 }}>{est.motivo}</Text>}
-            {cobroMsg && <Text style={{ fontSize: 14, color: COLORS.red, marginTop: 12 }}>{cobroMsg.texto}</Text>}
+            {est.motivo && est.resumen && <Text style={{ fontSize: 15, color: COLORS.text3, marginTop: 10 }}>{est.motivo}</Text>}
+            {cobroMsg && <Text style={{ fontSize: 15, color: COLORS.red, marginTop: 12 }}>{cobroMsg.texto}</Text>}
 
             <TouchableOpacity disabled={!est.puedeConfirmar || cobroBusy} onPress={confirmarCobro}
-              style={{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center',
-                opacity: (!est.puedeConfirmar || cobroBusy) ? 0.5 : 1 }}>
+              style={[{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
+                !est.puedeConfirmar && s.apagado, cobroBusy && { opacity: 0.55 }]}>
               {cobroBusy
-                ? <ActivityIndicator color={COLORS.bg} />
-                : <Text style={{ fontSize: 17, color: COLORS.bg, fontWeight: '700' }}>Confirmar cobro</Text>}
+                ? <ActivityIndicator color={COLORS.sobre} />
+                : <Text style={{ fontSize: 17, color: est.puedeConfirmar ? COLORS.sobre : COLORS.text2, fontWeight: '700' }}>Confirmar cobro</Text>}
             </TouchableOpacity>
-            <TouchableOpacity disabled={cobroBusy} onPress={cerrarCobro} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+            <TouchableOpacity disabled={cobroBusy} onPress={cerrarCobro} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
               <Text style={{ color: COLORS.text3 }}>Cancelar</Text>
             </TouchableOpacity>
           </ScrollView>
@@ -775,9 +777,9 @@ export default function AdminScreen({ onLogout, catalogo }) {
         onRefresh={() => { setRefreshing(true); cargar(true); }}
         tintColor={COLORS.gold} colors={[COLORS.gold]} />}
       contentContainerStyle={s.content}>
-      <Text style={s.secLbl}>SILLAS · AHORA</Text>
+      <Text style={s.secLbl}>Sillas ahora</Text>
       {sillasErr && (
-        <Text style={{ fontSize: 12, color: COLORS.red, marginBottom: 12 }}>
+        <Text style={{ fontSize: 13, color: COLORS.red, marginBottom: 12 }}>
           No se pudo actualizar las sillas. Se reintenta cada 30 s.
         </Text>
       )}
@@ -788,16 +790,30 @@ export default function AdminScreen({ onLogout, catalogo }) {
         const cola = colaDe(b.first_name);
         const ocupado = sillasBusy !== null && sillasBusy === cola;
         return (
-          <View key={b.first_name + '-' + b.order} style={{
-            backgroundColor: COLORS.s2, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border,
-            padding: 14, marginBottom: 10, flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text numberOfLines={1} style={{ fontSize: 16, color: COLORS.text, fontWeight: '600' }}>
-                {b.first_name}
-              </Text>
-              <Text style={{ fontSize: 13, color: b.state === 'cortando' ? COLORS.gold : COLORS.text2, marginTop: 4 }}>
-                {etiquetaSilla(b)}
-              </Text>
+          <View key={b.first_name + '-' + b.order} style={s.silla}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text numberOfLines={1} style={{ fontSize: 20, color: COLORS.text, fontWeight: '700' }}>
+                  {b.first_name}
+                </Text>
+                <View style={[s.sillaEstado, b.state === 'cortando' && { backgroundColor: COLORS.oroFondo },
+                  (b.state === 'siguiente' || b.state === 'disponible') && { backgroundColor: tono('ok', 0.12) }]}>
+                  <Text style={{ fontSize: 15, fontWeight: '700',
+                    color: b.state === 'cortando' ? COLORS.oro : (b.state === 'siguiente' || b.state === 'disponible') ? COLORS.ok : COLORS.text2 }}>
+                    {etiquetaSilla(b)}
+                  </Text>
+                </View>
+              </View>
+              {puedeAccion && (
+              <TouchableOpacity
+                disabled={!cola || ocupado}
+                onPress={() => cambiarSilla(b, ausente)}
+                style={[s.sillaBtn, { opacity: (!cola || ocupado) ? 0.4 : 1 }]}>
+                {ocupado
+                  ? <ActivityIndicator color={COLORS.gold} />
+                  : <Text style={{ fontSize: 15, color: COLORS.gold, fontWeight: '700' }}>{ausente ? 'Volvió' : 'Salió'}</Text>}
+              </TouchableOpacity>
+              )}
             </View>
             {b.state === 'cortando' && (() => {
               // The queue id comes from the Sillas state (server). Without it, Cobrar stays off, with the reason shown.
@@ -809,30 +825,21 @@ export default function AdminScreen({ onLogout, catalogo }) {
               const listo = !!id && (b.queue_id == null || b.queue_id === id);
               const motivo = !enCurso ? 'Actualiza la pantalla' : (!id ? 'Sin ID del servicio: actualiza la pantalla' : (!listo ? 'Actualiza la pantalla' : null));
               return (
-                <View style={{ marginRight: 8, alignItems: 'flex-end', maxWidth: 130 }}>
-                  <TouchableOpacity disabled={!listo} onPress={() => abrirCobro(barb, { ...enCurso, id })}
-                    style={{ backgroundColor: COLORS.gold, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, opacity: listo ? 1 : 0.4 }}>
-                    <Text style={{ fontSize: 13, color: COLORS.bg, fontWeight: '700' }}>Cobrar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity disabled={!listo} onPress={() => abrirSinCobro(barb, { ...enCurso, id })}
-                    style={{ minHeight: 44, justifyContent: 'center', marginTop: 2, opacity: listo ? 1 : 0.4 }}>
-                    <Text style={{ fontSize: 12, color: COLORS.text2, textDecorationLine: 'underline' }}>Cerrar sin cobro</Text>
-                  </TouchableOpacity>
-                  {motivo && <Text style={{ fontSize: 10, color: COLORS.text3, marginTop: 4, textAlign: 'right' }}>{motivo}</Text>}
+                <View style={{ marginTop: 12 }}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TouchableOpacity disabled={!listo} onPress={() => abrirCobro(barb, { ...enCurso, id })}
+                      style={[s.sillaCobrar, { opacity: listo ? 1 : 0.4 }]}>
+                      <Text style={{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' }}>Cobrar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity disabled={!listo} onPress={() => abrirSinCobro(barb, { ...enCurso, id })}
+                      style={{ minHeight: 48, paddingHorizontal: 8, justifyContent: 'center', opacity: listo ? 1 : 0.4 }}>
+                      <Text style={{ fontSize: 15, color: COLORS.text2, textDecorationLine: 'underline' }}>Cerrar sin cobro</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {motivo && <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 6 }}>{motivo}</Text>}
                 </View>
               );
             })()}
-            {puedeAccion && (
-            <TouchableOpacity
-              disabled={!cola || ocupado}
-              onPress={() => cambiarSilla(b, ausente)}
-              style={{ borderWidth: 1, borderColor: COLORS.gold, borderRadius: 10,
-                paddingVertical: 8, paddingHorizontal: 12, opacity: (!cola || ocupado) ? 0.4 : 1 }}>
-              {ocupado
-                ? <ActivityIndicator color={COLORS.gold} />
-                : <Text style={{ fontSize: 13, color: COLORS.gold, fontWeight: '600' }}>{ausente ? 'Volvió' : 'Salió'}</Text>}
-            </TouchableOpacity>
-            )}
           </View>
         );
       })}
@@ -846,52 +853,47 @@ export default function AdminScreen({ onLogout, catalogo }) {
         tintColor={COLORS.gold} colors={[COLORS.gold]} />}
     >
       <View style={s.content}>
-        {/* Header admin */}
-        <View style={s.adminBadge}>
-          <Text style={s.adminBadgeTxt}>⚡ PANEL ADMINISTRADOR</Text>
-        </View>
-
         {/* KPIs del día */}
-        <Text style={s.secLbl}>HOY · {hoy()}</Text>
+        <Text style={s.secLbl}>{diaTexto(hoy())}</Text>
         <View style={s.grid2}>
           <View style={[s.statCard, s.statGold]}>
-            <Text style={[s.statVal, { color: COLORS.gold }]}>
+            <Text style={[s.statVal, { color: COLORS.gold }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {resumen?.hoy?.servicios || 0}
             </Text>
             <Text style={s.statLbl}>Servicios</Text>
           </View>
           <View style={[s.statCard, s.statGreen]}>
-            <Text style={[s.statVal, { color: COLORS.ok }]}>
+            <Text style={[s.statVal, { color: COLORS.ok }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               ${fmt(resumen?.hoy?.facturado || 0)}
             </Text>
             <Text style={s.statLbl}>Facturado</Text>
           </View>
           <View style={s.statCard}>
-            <Text style={s.statVal}>${fmt(resumen?.hoy?.total_barberos || 0)}</Text>
+            <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(resumen?.hoy?.total_barberos || 0)}</Text>
             <Text style={s.statLbl}>A barberos</Text>
           </View>
         </View>
 
         {/* Resumen por barbero hoy */}
-        <Text style={[s.secLbl, { marginTop: 24 }]}>PRODUCCIÓN HOY POR BARBERO</Text>
+        <Text style={[s.secLbl, { marginTop: 24 }]}>Hoy por barbero</Text>
         {barberos.map(b => {
           const svcB  = kpisHoy[b.bid]?.svc || 0;
           const bbB   = kpisHoy[b.bid]?.bb  || 0;
           return (
             <View key={b.bid} style={[s.barberoPerfil, { marginBottom: 8 }]}>
-              <View style={[s.accionAvatar, { backgroundColor: b.bg, width: 44, height: 44, borderRadius: 22 }]}>
-                <Text style={[s.accionLetra, { color: b.color, fontSize: 18 }]}>{b.letra}</Text>
+              <View style={[s.accionAvatar, { backgroundColor: tono(legible(b.color), 0.14), width: 44, height: 44, borderRadius: 22 }]}>
+                <Text style={[s.accionLetra, { color: legible(b.color), fontSize: 20 }]}>{b.letra}</Text>
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={s.barberoPNom}>{b.nombre}</Text>
-                <Text style={s.barberoPSub}>{svcB} servicios · ${fmt(bbB)} ingresos</Text>
+                <Text style={s.barberoPSub}>{svcB} {svcB === 1 ? 'servicio' : 'servicios'} · ${fmt(bbB)} para {b.nombre.split(' ')[0]}</Text>
               </View>
             </View>
           );
         })}
 
         {/* Accesos rápidos a tabs */}
-        <Text style={[s.secLbl, { marginTop: 20 }]}>ACCESO RÁPIDO</Text>
+        <Text style={[s.secLbl, { marginTop: 20 }]}>Accesos rápidos</Text>
         <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
           {[
             { id: 'registrar', label: 'Registrar', icon: '➕', color: COLORS.gold },
@@ -902,12 +904,13 @@ export default function AdminScreen({ onLogout, catalogo }) {
                 borderRadius: 14, borderWidth: 1, borderColor: COLORS.border,
                 padding: 16, alignItems: 'center', gap: 6 }}
               onPress={() => setTab(item.id)}>
-              <Text style={{ fontSize: 28 }}>{item.icon}</Text>
-              <Text style={{ fontSize: 12, color: item.color, fontWeight: '600',
-                textAlign: 'center', letterSpacing: 0.5 }}>{item.label}</Text>
+              <Text style={{ fontSize: 26 }}>{item.icon}</Text>
+              <Text style={{ fontSize: 13, color: item.color, fontWeight: '600',
+                textAlign: 'center' }}>{item.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
+        <SelectorTema />
 
       </View>
     </ScrollView>
@@ -930,7 +933,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
           {proximasCount > 0 && (
             <View style={s.agAlerta}>
               <Text style={s.agAlertaTxt}>
-                🔔 {proximasCount} cita{proximasCount > 1 ? 's' : ''} en los próximos 30 min
+                {proximasCount} cita{proximasCount > 1 ? 's' : ''} en los próximos 30 min
               </Text>
             </View>
           )}
@@ -955,16 +958,16 @@ export default function AdminScreen({ onLogout, catalogo }) {
                   </View>
                   {esProx && (
                     <View style={s.agProxBadge}>
-                      <Text style={s.agProxTxt}>🔔{minsLbl}</Text>
+                      <Text style={s.agProxTxt}>{minsLbl.replace(' · ', '')}</Text>
                     </View>
                   )}
-                  <View style={[s.agBarbChip, { backgroundColor: b.bg }]}>
-                    <Text style={[s.agBarbTxt, { color: b.color }]}>{b.nombre}</Text>
+                  <View style={[s.agBarbChip, { backgroundColor: tono(legible(b.color), 0.14) }]}>
+                    <Text style={[s.agBarbTxt, { color: legible(b.color) }]}>{b.nombre}</Text>
                   </View>
                 </View>
                 <Text style={s.agNom}>{cita.client_name}</Text>
                 <Text style={s.agSvc}>{cita.svc_nom}</Text>
-                {cita.client_phone ? <Text style={s.agPhone}>📱 {cita.client_phone}</Text> : null}
+                {cita.client_phone ? <Text style={s.agPhone}>{cita.client_phone}</Text> : null}
                 <TouchableOpacity
                   style={[s.agBtnCola, isPend && { opacity: 0.4 }]}
                   onPress={() => handlePasarAColaAdmin(cita, b)}
@@ -992,7 +995,7 @@ export default function AdminScreen({ onLogout, catalogo }) {
             <Ionicons name={t.icon} size={22} color={tab === t.id ? COLORS.gold : COLORS.text3} />
             {t.id === 'agenda' && badgeAgenda > 0 && (
               <View style={[s.badge, { backgroundColor: COLORS.gold }]}>
-                <Text style={[s.badgeTxt, { color: COLORS.bg }]}>{badgeAgenda}</Text>
+                <Text style={[s.badgeTxt, { color: COLORS.sobre }]}>{badgeAgenda}</Text>
               </View>
             )}
             <Text numberOfLines={1} style={[s.adminTabLbl, tab === t.id && { color: COLORS.gold }]}>
@@ -1021,28 +1024,21 @@ export default function AdminScreen({ onLogout, catalogo }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   content:  { padding: 18, paddingBottom: 32 },
   center:   { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty:    { alignItems: 'center', paddingVertical: 60 },
-  emptyTxt: { fontSize: 16, color: COLORS.text3 },
+  emptyTxt: { fontSize: 17, color: COLORS.text3 },
 
-  adminBadge: { backgroundColor: 'rgba(201,168,76,.12)', borderRadius: 10,
-    borderWidth: 1, borderColor: 'rgba(201,168,76,.3)',
-    padding: 10, alignItems: 'center', marginBottom: 20 },
-  adminBadgeTxt: { fontSize: 13, color: COLORS.gold, fontFamily: 'Montserrat_700Bold', letterSpacing: 2 },
-
-  secLbl:   { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 12, fontFamily: 'Montserrat_500Medium' },
+  secLbl:   { fontSize: 15, color: COLORS.text, marginBottom: 12, fontWeight: '700' },
 
   grid2:    { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 4 },
   statCard: { flex: 1, minWidth: '45%', backgroundColor: COLORS.s2,
     borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
-  statGreen:{ backgroundColor: 'rgba(77,184,122,.07)', borderColor: 'rgba(77,184,122,.2)' },
-  statGold: { backgroundColor: 'rgba(201,168,76,.07)', borderColor: 'rgba(201,168,76,.2)' },
-  statVal:  { fontSize: 26, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
-  statLbl:  { fontSize: 11, color: COLORS.text3, marginTop: 4,
-    textTransform: 'uppercase', letterSpacing: 1, fontFamily: 'Montserrat_400Regular' },
+  statGreen:{ backgroundColor: tono('ok', 0.07), borderColor: tono('ok', 0.2) },
+  statGold: { backgroundColor: tono('gold', 0.07), borderColor: tono('gold', 0.2) },
+  statVal:  { fontSize: 20, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
+  statLbl:  { fontSize: 13, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_400Regular' },
 
   // Two per row: the old flex:1 row squeezed 4-5 cards into ~60px each and broke names mid-word
   accionCard: { width: '48%', flexGrow: 0, marginBottom: 8, backgroundColor: COLORS.s2, borderRadius: 14,
@@ -1050,7 +1046,7 @@ const s = StyleSheet.create({
   accionAvatar: { width: 48, height: 48, borderRadius: 24,
     alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   accionLetra: { fontSize: 20, fontWeight: '700' },
-  accionNom:  { fontSize: 14, color: COLORS.text, fontWeight: '600', textAlign: 'center' },
+  accionNom:  { fontSize: 15, color: COLORS.text, fontWeight: '600', textAlign: 'center' },
 
 
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between',
@@ -1062,16 +1058,20 @@ const s = StyleSheet.create({
     backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 16, marginBottom: 10 },
   barberoPNom: { fontSize: 20, color: COLORS.text, fontWeight: '600' },
-  barberoPSub: { fontSize: 12, color: COLORS.text3, marginTop: 2 },
+  barberoPSub: { fontSize: 13, color: COLORS.text3, marginTop: 2 },
   btnBarberoAcc: { paddingHorizontal: 12, paddingVertical: 7,
     backgroundColor: COLORS.s2, borderRadius: 10, borderWidth: 1,
     borderColor: COLORS.border },
-  btnBarberoAccTxt: { fontSize: 12, color: COLORS.text2, fontWeight: '600' },
+  btnBarberoAccTxt: { fontSize: 13, color: COLORS.text2, fontWeight: '600' },
+
+  silla:       { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 10 },
+  sillaEstado: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6, marginLeft: -2, backgroundColor: COLORS.s3 },
+  sillaBtn:    { borderWidth: 1.5, borderColor: COLORS.gold, borderRadius: 12, minHeight: 48, minWidth: 84, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  sillaCobrar: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
 
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18 },
-  cardTitle:{ fontSize: 11, color: COLORS.text3, letterSpacing: 2,
-    textTransform: 'uppercase', marginBottom: 14, fontFamily: 'Montserrat_500Medium' },
+  cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
   // flexGrow 0: a horizontal ScrollView in a column stretches by default and leaves an empty block under the tabs
   adminTabsOuter: { flexGrow: 0, backgroundColor: COLORS.s1, borderBottomWidth: 1, borderBottomColor: COLORS.border },
@@ -1080,45 +1080,47 @@ const s = StyleSheet.create({
   adminTab:  { minWidth: 88, paddingHorizontal: 10, alignItems: 'center', paddingVertical: 8,
     position: 'relative' },
   adminTabOn:{ borderBottomWidth: 2, borderBottomColor: COLORS.gold },
-  adminTabLbl:  { fontSize: 12, color: COLORS.text3, marginTop: 3, letterSpacing: 0,
+  adminTabLbl:  { fontSize: 13, color: COLORS.text3, marginTop: 3,
     fontFamily: 'Montserrat_500Medium' },
+  // A button that still needs something: it stays readable, because it says what is missing
+  apagado:  { backgroundColor: COLORS.s3, borderWidth: 1, borderColor: COLORS.border2 },
   badge:    { position: 'absolute', top: 6, right: '20%',
     backgroundColor: COLORS.red, borderRadius: 10,
     minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 4 },
-  badgeTxt: { fontSize: 10, color: '#fff', fontWeight: '700' },
+  badgeTxt: { fontSize: 13, color: COLORS.sobre, fontWeight: '700' },
 
   input:     { backgroundColor: COLORS.s2, borderRadius: 10, borderWidth: 1,
-    borderColor: COLORS.border2, color: COLORS.text, fontSize: 16, padding: 14 },
+    borderColor: COLORS.border2, color: COLORS.text, fontSize: 17, padding: 14 },
   scroll:    { flex: 1, backgroundColor: COLORS.bg },
 
   // ── Agenda tab ───────────────────────────────────────────────
-  agAlerta:  { backgroundColor: 'rgba(201,168,76,.12)', borderRadius: 12, padding: 14,
+  agAlerta:  { backgroundColor: COLORS.oroFondo, borderRadius: 12, padding: 14,
     marginBottom: 16, borderWidth: 1, borderColor: COLORS.gold3 },
-  agAlertaTxt: { color: COLORS.gold, fontSize: 14, fontWeight: '600' },
+  agAlertaTxt: { color: COLORS.oro, fontSize: 15, fontWeight: '600' },
 
   agCard:    { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 14, marginBottom: 10 },
-  agCardProx:{ borderColor: COLORS.gold3, backgroundColor: 'rgba(201,168,76,.04)' },
+  agCardProx:{ borderColor: COLORS.oroBorde, borderWidth: 2 },
 
   agCardHead:{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' },
-  agHoraBox: { width: 52, height: 34, borderRadius: 10, backgroundColor: 'rgba(85,128,212,.12)',
+  agHoraBox: { width: 52, height: 34, borderRadius: 10, backgroundColor: tono('blue', 0.12),
     alignItems: 'center', justifyContent: 'center' },
-  agHoraTxt: { fontSize: 13, color: COLORS.blue, fontWeight: '700', letterSpacing: 0.3 },
+  agHoraTxt: { fontSize: 15, color: COLORS.blue, fontWeight: '700' },
 
-  agProxBadge: { backgroundColor: 'rgba(201,168,76,.14)', borderRadius: 20,
-    paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: COLORS.gold3 },
-  agProxTxt:   { fontSize: 10, color: COLORS.gold, fontWeight: '700', letterSpacing: 0.5 },
+  agProxBadge: { backgroundColor: COLORS.oroFondo, borderRadius: 20,
+    paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: COLORS.oroBorde },
+  agProxTxt:   { fontSize: 13, color: COLORS.oro, fontWeight: '700' },
 
   agBarbChip:{ marginLeft: 'auto', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5 },
-  agBarbTxt: { fontSize: 11, fontWeight: '700' },
+  agBarbTxt: { fontSize: 13, fontWeight: '700' },
 
   agNom:  { fontSize: 17, color: COLORS.text, fontWeight: '600', marginBottom: 3 },
-  agSvc:  { fontSize: 13, color: COLORS.text2, marginBottom: 6 },
-  agPhone:{ fontSize: 12, color: COLORS.text3, marginBottom: 10 },
+  agSvc:  { fontSize: 15, color: COLORS.text2, marginBottom: 6 },
+  agPhone:{ fontSize: 13, color: COLORS.text3, marginBottom: 10 },
 
-  agBtnCola:    { backgroundColor: 'rgba(85,128,212,.1)', borderRadius: 12,
+  agBtnCola:    { backgroundColor: tono('blue', 0.1), borderRadius: 12,
     paddingVertical: 13, alignItems: 'center',
-    borderWidth: 1, borderColor: 'rgba(85,128,212,.3)', marginTop: 2 },
-  agBtnColaTxt: { fontSize: 15, color: COLORS.blue, fontWeight: '600', letterSpacing: 0.2 },
-});
+    borderWidth: 1, borderColor: tono('blue', 0.3), marginTop: 2 },
+  agBtnColaTxt: { fontSize: 17, color: COLORS.blue, fontWeight: '600' },
+}));

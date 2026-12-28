@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { Text, TextInput, hoja } from '../tema';
 import { COLORS } from '../constants';
 import { fetchAutenticado } from '../services/api';
 import { RE_HHMM, cuerpoMarcar, jornadaTexto, notaDe } from '../services/horario';
@@ -135,7 +136,7 @@ export default function HorarioAdmin({ registrosHoy }) {
           onChangeText={(t) => setMotivos(prev => ({ ...prev, [b.bid]: { ...(prev[b.bid] || {}), [tipo]: t } }))}
           editable={cargado && !guardando}
           maxLength={200}
-          placeholder={'Motivo del ajuste' + (umbral != null ? ' (obligatorio si difiere más de ' + umbral + ' min de ahora)' : '')}
+          placeholder="Motivo"
           placeholderTextColor={COLORS.text3}
           style={[s.inputMotivo, conMotivoErr && { borderColor: COLORS.red }]}
         />
@@ -147,7 +148,7 @@ export default function HorarioAdmin({ registrosHoy }) {
   return (
     <ScrollView contentContainerStyle={s.content}>
       <Text style={s.explica}>
-        Registra la entrada y salida de cada barbero. «Marcar ahora» guarda la hora actual; si lo registras después, escribe la hora y pulsa «Guardar hora». Todo se guarda en el servidor al instante, queda anotado quién lo hizo, y no se aceptan horas futuras ni de otros días. Si la hora que escribes se aleja de ahora más de lo permitido, el sistema pide el motivo.
+        Registra la entrada y salida de cada barbero. «Marcar ahora» guarda la hora actual; si lo registras después, escribe la hora y pulsa «Guardar hora». Todo se guarda en el servidor al instante, queda anotado quién lo hizo, y no se aceptan horas futuras ni de otros días. Si la hora que escribes se aleja de ahora más de {umbral != null ? umbral + ' minutos' : 'lo permitido'}, el sistema pide el motivo.
       </Text>
 
       {!!err && (
@@ -177,7 +178,7 @@ export default function HorarioAdmin({ registrosHoy }) {
 
       {data && (
         <>
-          <Text style={[s.secLbl, { marginTop: 18 }]}>RESUMEN DEL DÍA · {data.fecha}</Text>
+          <Text style={[s.secLbl, { marginTop: 18 }]}>Resumen del día</Text>
           <View style={s.tabla}>
             <View style={[s.fila, s.filaCab]}>
               <Text style={[s.celda, s.celdaNom, s.cab]}>Barbero</Text>
@@ -199,18 +200,18 @@ export default function HorarioAdmin({ registrosHoy }) {
         </>
       )}
 
-      <Text style={[s.secLbl, { marginTop: 18 }]}>HUELLA DEL ADMINISTRADOR · EQUIPOS</Text>
+      <Text style={[s.secLbl, { marginTop: 18 }]}>Equipos con huella del administrador</Text>
       {dispositivos.length === 0 ? (
-        <Text style={{ color: COLORS.text3, fontSize: 13 }}>Ningún equipo con huella.</Text>
+        <Text style={{ color: COLORS.text3, fontSize: 15 }}>Ningún equipo con huella.</Text>
       ) : dispositivos.map((d) => (
         <View key={d.id} style={s.tarjeta}>
-          <Text style={{ fontSize: 15, color: COLORS.text, fontWeight: '600' }}>{d.device_label || 'Equipo'}</Text>
-          <Text style={{ fontSize: 12, color: COLORS.text3, marginTop: 4 }}>
+          <Text style={{ fontSize: 17, color: COLORS.text, fontWeight: '600' }}>{d.device_label || 'Equipo'}</Text>
+          <Text style={{ fontSize: 13, color: COLORS.text3, marginTop: 4 }}>
             {d.revoked_at ? 'Revocado' : 'Activo'} · último uso: {d.last_used_at ? new Date(d.last_used_at).toLocaleString('es-CL') : 'nunca'}
           </Text>
           {!d.revoked_at && (
-            <TouchableOpacity onPress={() => revocarDispositivo(d)} style={{ marginTop: 10, minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ color: '#E05A5A', fontWeight: '600' }}>Revocar huella</Text>
+            <TouchableOpacity onPress={() => revocarDispositivo(d)} style={{ marginTop: 10, minHeight: 48, justifyContent: 'center' }}>
+              <Text style={{ color: COLORS.red, fontWeight: '600' }}>Revocar huella</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -219,32 +220,32 @@ export default function HorarioAdmin({ registrosHoy }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   content: { padding: 18, paddingBottom: 32 },
-  secLbl: { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5, marginBottom: 12 },
-  explica: { fontSize: 13, color: COLORS.text2, lineHeight: 20, marginBottom: 14 },
+  secLbl: { fontSize: 15, color: COLORS.text, marginBottom: 12, fontWeight: '700' },
+  explica: { fontSize: 15, color: COLORS.text2, lineHeight: 20, marginBottom: 14 },
   aviso: { backgroundColor: COLORS.s2, borderRadius: 12, padding: 12, marginBottom: 10 },
-  avisoTxt: { fontSize: 13, color: COLORS.red },
-  resultado: { fontSize: 13, fontWeight: '600', marginBottom: 10 },
+  avisoTxt: { fontSize: 15, color: COLORS.red },
+  resultado: { fontSize: 15, fontWeight: '600', marginBottom: 10 },
   tarjeta: { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, marginBottom: 12, overflow: 'hidden' },
   cabecera: { backgroundColor: COLORS.s3, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cabeceraNom: { fontSize: 15, color: COLORS.text, fontWeight: '700' },
-  cabeceraSvc: { fontSize: 11, color: COLORS.text3 },
+  cabeceraNom: { fontSize: 17, color: COLORS.text, fontWeight: '700' },
+  cabeceraSvc: { fontSize: 13, color: COLORS.text3 },
   cuerpo: { flexDirection: 'row', gap: 12, padding: 14 },
-  etiqueta: { fontSize: 10, color: COLORS.text3, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
-  input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2, color: COLORS.text, paddingHorizontal: 10, fontSize: 15 },
-  inputMotivo: { minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2, color: COLORS.text, paddingHorizontal: 10, fontSize: 12, marginTop: 6 },
+  etiqueta: { fontSize: 13, color: COLORS.text3, marginBottom: 6 },
+  input: { minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2, color: COLORS.text, paddingHorizontal: 10, fontSize: 17 },
+  inputMotivo: { minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2, color: COLORS.text, paddingHorizontal: 10, fontSize: 13, marginTop: 6 },
   botones: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  btnPequeno: { minHeight: 36, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 10, backgroundColor: COLORS.text2 },
-  btnPequenoTxt: { fontSize: 12, color: COLORS.bg, fontWeight: '700' },
+  btnPequeno: { minHeight: 48, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 10, backgroundColor: COLORS.text2 },
+  btnPequenoTxt: { fontSize: 13, color: COLORS.sobre, fontWeight: '700' },
   deshabilitado: { opacity: 0.4 },
-  nota: { fontSize: 11, color: COLORS.text3, marginTop: 4 },
-  jornada: { fontSize: 13, color: COLORS.text2, paddingHorizontal: 14, paddingBottom: 12 },
+  nota: { fontSize: 13, color: COLORS.text3, marginTop: 4 },
+  jornada: { fontSize: 15, color: COLORS.text2, paddingHorizontal: 14, paddingBottom: 12 },
   jornadaVal: { color: COLORS.text, fontWeight: '700' },
   tabla: { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden' },
   fila: { flexDirection: 'row', paddingVertical: 9, paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: COLORS.border, alignItems: 'center' },
   filaCab: { borderTopWidth: 0 },
-  celda: { flex: 1, fontSize: 12, color: COLORS.text2, textAlign: 'center' },
+  celda: { flex: 1, fontSize: 13, color: COLORS.text2, textAlign: 'center' },
   celdaNom: { flex: 1.4, textAlign: 'left', color: COLORS.text },
-  cab: { fontSize: 10, color: COLORS.text3, textTransform: 'uppercase' },
-});
+  cab: { fontSize: 13, color: COLORS.text3 },
+}));
