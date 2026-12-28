@@ -8,7 +8,7 @@ import { api } from '../services/api';
 import { ventasBarbero, inicioSemana } from '../services/ventas';
 import { resumirVentas } from '../services/ganancias';
 import { cargarIngresoPorServicio } from '../services/ingresoPorServicio';
-import { etiquetaPago, iconoPago, colorPago, fondoPago } from '../services/pagos';
+import { etiquetaPago, colorPago, fondoPago } from '../services/pagos';
 import { updateDayNotification } from '../services/DayNotification';
 import CalendarioModal from './CalendarioModal';
 import MetaBanner from './MetaBanner';
@@ -16,6 +16,8 @@ import AvisoIncompleto from '../components/AvisoIncompleto';
 import DesgloseServicio from '../components/DesgloseServicio';
 import Opcion from '../components/Opcion';
 import CitasDeHoy from '../components/CitasDeHoy';
+import Pieza from '../components/Pieza';
+import { piezaPago } from '../piezas';
 
 const PERIODOS = [
   { id: 'hoy',    label: 'Hoy',    accesible: 'Hoy' },
@@ -147,7 +149,7 @@ export default function GananciasScreen({ barbero, catalogo, onVerTendencias }) 
                   <TouchableOpacity key={clave} style={[s.pago, on && s.pagoOn]} onPress={() => setPago(on ? null : clave)}
                     accessibilityRole="button" accessibilityLabel={'Ver solo ' + etiquetaPago(catalogo, clave)} accessibilityState={{ selected: on }}>
                     <View style={s.rowBetween}>
-                      <Text style={s.pagoNom}>{iconoPago(clave)} {etiquetaPago(catalogo, clave)}</Text>
+                      <View style={s.pagoQue}><Pieza nombre={piezaPago(clave)} lado={36} /><Text style={s.pagoNom}>{etiquetaPago(catalogo, clave)}</Text></View>
                       <Text style={[s.pagoVal, { color: colorPago(clave) }]}>${fmt(v.gan)}</Text>
                     </View>
                     <View style={s.barBg}><View style={[s.barFill, { width: pct + '%', backgroundColor: colorPago(clave) }]} /></View>
@@ -205,7 +207,7 @@ export default function GananciasScreen({ barbero, catalogo, onVerTendencias }) 
 
           {d.n === 0 && (
             <View style={s.empty}>
-              <Text style={s.emptyIco}>✂️</Text>
+              <Pieza nombre="silla-verde" lado={112} style={{ marginBottom: 10 }} />
               <Text style={s.emptyTxt}>{periodo === 'hoy' ? 'Hoy aún no tienes servicios' : 'Sin servicios en este período'}</Text>
             </View>
           )}
@@ -228,7 +230,7 @@ const s = hoja(() => ({
   periodoTxt:  { fontSize: 13, color: COLORS.text2, fontWeight: '700' },
   periodoTxtOn:{ color: COLORS.sobre },
 
-  total:     { backgroundColor: COLORS.s1, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, padding: 18, marginBottom: 14 },
+  total:     { backgroundColor: COLORS.s1, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, padding: 18, marginBottom: 14 },
   cuando:    { fontSize: 15, color: COLORS.text2 },
   monto:     { fontSize: 44, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginTop: 2 },
   paraTi:    { fontSize: 13, color: COLORS.text2 },
@@ -237,13 +239,14 @@ const s = hoja(() => ({
   datoVal:   { fontSize: 17, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
   datoLbl:   { fontSize: 13, color: COLORS.text3, marginTop: 2 },
 
-  card:      { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16, marginBottom: 14 },
+  card:      { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, padding: 16, marginBottom: 14 },
   cardTitle: { fontSize: 17, color: COLORS.text, marginBottom: 4, fontWeight: '700' },
   ayuda:     { fontSize: 13, color: COLORS.text3, marginBottom: 8 },
   rowBetween:{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 10 },
 
   pago:      { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: COLORS.s1, paddingVertical: 8, paddingHorizontal: 10, marginHorizontal: -10 },
   pagoOn:    { backgroundColor: tono('gold', 0.08), borderColor: tono('gold', 0.5) },
+  pagoQue:   { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   pagoNom:   { fontSize: 15, color: COLORS.text, fontWeight: '700' },
   pagoVal:   { fontSize: 17, fontWeight: '700' },
   pagoSub:   { fontSize: 13, color: COLORS.text3, marginTop: 4 },
@@ -263,6 +266,5 @@ const s = hoja(() => ({
   fuerte:    { color: COLORS.text, fontWeight: '700' },
 
   empty:     { alignItems: 'center', paddingVertical: 30 },
-  emptyIco:  { fontSize: 44, marginBottom: 10 },
   emptyTxt:  { fontSize: 17, color: COLORS.text2 },
 }));

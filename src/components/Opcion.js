@@ -19,7 +19,7 @@ export default function Opcion({ icono, titulo, detalle, onPress, peligro }) {
 }
 
 const s = hoja(() => ({
-  fila:    { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 },
+  fila:    { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 },
   ico:     { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   titulo:  { fontSize: 17, color: COLORS.text, fontWeight: '700' },
   detalle: { fontSize: 13, color: COLORS.text2, marginTop: 2 },

@@ -18,7 +18,7 @@ export const NAV = {
     tabs: [
       { id: 'local',   label: 'Local',   icon: 'scissors' },
       { id: 'agenda',  label: 'Agenda',  icon: 'calendar' },
-      { id: 'recibir', label: 'Recibir', accesible: 'Recibir a un cliente', icon: 'user-plus' },
+      { id: 'recibir', label: 'Recepción', icon: 'user-plus' },
       { id: 'horario', label: 'Horario', icon: 'clock' },
       { id: 'mas',     label: 'Más',     icon: 'menu' },
     ],

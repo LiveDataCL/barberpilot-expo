@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
 import { Text, TextInput, hoja, tono } from '../tema';
+import Boton from './Boton';
 import { COLORS } from '../constants';
 import { fetchAutenticado } from '../services/api';
 import { RE_HHMM, cuerpoMarcar, jornadaTexto, notaDe, salidaMuyPronto, estadoDelDia } from '../services/horario';
@@ -166,11 +167,8 @@ export default function HorarioAdmin({ registrosHoy, modo = 'marcar', onCorregir
               <Text style={s.cabeceraSvc}>{servicios === 1 ? '1 servicio hoy' : servicios + ' servicios hoy'}</Text>
             </View>
             {!(b.entrada && b.salida) && !(b.salida && !b.entrada) && (
-              <TouchableOpacity disabled={quieto} onPress={() => tocarFila(b)} accessibilityRole="button"
-                accessibilityLabel={(b.entrada ? 'Marcar salida de ' : 'Marcar entrada de ') + b.nombre}
-                style={[s.marcar, b.entrada && s.marcarSalida, quieto && s.deshabilitado]}>
-                <Text style={[s.marcarTxt, b.entrada && { color: COLORS.gold }]}>{b.entrada ? 'Marcar salida' : 'Marcar entrada'}</Text>
-              </TouchableOpacity>
+              <Boton texto={b.entrada ? 'Marcar salida' : 'Marcar entrada'} claro={!!b.entrada} alto={48} disabled={quieto} onPress={() => tocarFila(b)}
+                accessibilityLabel={(b.entrada ? 'Marcar salida de ' : 'Marcar entrada de ') + b.nombre} />
             )}
           </View>
         );
@@ -216,12 +214,9 @@ const s = hoja(() => ({
   deshabilitado: { opacity: 0.4 },
   nota: { fontSize: 13, color: COLORS.text3, marginTop: 4 },
   // 'marcar': one row per person
-  persona: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 10 },
-  personaFalta: { borderColor: COLORS.oroBorde, backgroundColor: COLORS.oroFondo },
+  persona: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, padding: 14, marginBottom: 10 },
+  personaFalta: { borderColor: COLORS.oroBorde, borderBottomColor: COLORS.oroBorde, backgroundColor: COLORS.oroFondo },
   estado: { fontSize: 15, color: COLORS.text, marginTop: 2 },
-  marcar: { minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: COLORS.gold, backgroundColor: COLORS.gold, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  marcarSalida: { backgroundColor: COLORS.s1 },
-  marcarTxt: { fontSize: 15, color: COLORS.sobre, fontWeight: '700' },
   corregir: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: COLORS.border2, marginTop: 4, backgroundColor: tono('gold', 0.06) },
   corregirTxt: { fontSize: 15, color: COLORS.gold, fontWeight: '700' },
 }));

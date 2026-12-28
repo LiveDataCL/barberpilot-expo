@@ -1,9 +1,10 @@
 // The barber changes his own PIN. The server checks the current one and keeps the new one (POST /api/v2/auth/set-pin): nothing is stored on the phone.
 import React, { useState } from 'react';
-import { ScrollView, TouchableOpacity, ActivityIndicator, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '../constants';
 import { COLORS, Text, TextInput, hoja } from '../tema';
+import Boton from './Boton';
 import { faltaDelPin, mensajePin } from '../services/pin';
 
 export default function CambiarPin() {
@@ -47,9 +48,7 @@ export default function CambiarPin() {
       {campo('nuevo', 'PIN nuevo, de 4 números')}
       {campo('repetido', 'Repite el PIN nuevo')}
       {msg && <Text style={[s.msg, { color: msg.ok ? COLORS.ok : COLORS.red }]}>{msg.txt}</Text>}
-      <TouchableOpacity style={[s.boton, falta && s.apagado]} onPress={guardar} disabled={!!falta || enviando} accessibilityRole="button">
-        {enviando ? <ActivityIndicator color={COLORS.sobre} /> : <Text style={[s.botonTxt, falta && { color: COLORS.text2 }]}>{falta || 'Guardar PIN nuevo'}</Text>}
-      </TouchableOpacity>
+      <Boton texto={falta || 'Guardar PIN nuevo'} falta={!!falta} disabled={!!falta || enviando} ocupado={enviando} onPress={guardar} />
       <Text style={s.nota}>Si no recuerdas tu PIN, avísale al administrador.</Text>
     </ScrollView>
   );
@@ -60,8 +59,5 @@ const s = hoja(() => ({
   etiqueta: { fontSize: 15, color: COLORS.text, fontWeight: '700', marginBottom: 6 },
   input:    { minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border2, backgroundColor: COLORS.s1, color: COLORS.text, fontSize: 20, paddingHorizontal: 14 },
   msg:      { fontSize: 15, fontWeight: '700', marginBottom: 12 },
-  boton:    { minHeight: 52, borderRadius: 14, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
-  apagado:  { backgroundColor: COLORS.s3, borderWidth: 1, borderColor: COLORS.border2 },
-  botonTxt: { fontSize: 17, color: COLORS.sobre, fontWeight: '700' },
   nota:     { fontSize: 13, color: COLORS.text2, marginTop: 14 },
 }));

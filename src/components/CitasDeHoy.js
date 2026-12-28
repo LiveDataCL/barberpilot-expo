@@ -41,7 +41,7 @@ export default function CitasDeHoy({ bid }) {
 }
 
 const s = hoja(() => ({
-  card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16, marginBottom: 14 },
+  card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, padding: 16, marginBottom: 14 },
   titulo:   { fontSize: 17, color: COLORS.text, fontWeight: '700', marginBottom: 4 },
   fila:     { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
   hora:     { fontSize: 17, color: COLORS.text, fontWeight: '700', minWidth: 52 },
