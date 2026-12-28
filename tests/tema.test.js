@@ -4,10 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { coloresWidget } from '../src/widget/colores.js';
 import { PALETAS, COLORS, ponerPaleta, temaActual, contraste, legible, tono } from '../src/tema/paleta.js';
 
-const RAIZ = new URL('..', import.meta.url).pathname;
+const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const archivos = ['App.js', ...['src/screens', 'src/components'].flatMap((d) => fs.readdirSync(path.join(RAIZ, d)).filter((f) => f.endsWith('.js')).map((f) => d + '/' + f))];
 const leer = (f) => fs.readFileSync(path.join(RAIZ, f), 'utf8');
 
