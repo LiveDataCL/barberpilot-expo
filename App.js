@@ -35,7 +35,7 @@ import LimiteEvaluacion  from './src/components/LimiteEvaluacion';
 import MiEvaluacion      from './src/components/MiEvaluacion';
 import Volver            from './src/components/Volver';
 import useAtras          from './src/hooks/useAtras';
-import { NAV, pantallaDe, pestanaDe, atras } from './src/navegacion';
+import { mapa, pantallaDe, pestanaDe, atras } from './src/navegacion';
 
 // ─── CATÁLOGO/META: GET /config/negocio ────────────────────────
 // Mapea la respuesta del servidor al formato local {id, nom, precio} usado
@@ -225,7 +225,7 @@ export default function App() {
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data;
-      // admin: the Agenda tab; a barber has no such tab and lands on Ahora, where his queue and his appointments are
+      // admin: the Agenda tab; a barber has no such tab and lands on his first one, which has today's appointments
       if (data?.screen === 'Agenda') { setShowAvatar(false); setDestino('agenda'); }
     });
     return () => sub.remove();
@@ -350,10 +350,11 @@ export default function App() {
   };
 
   const rolNav = !usuario || usuario.rol === 'socio' ? null : usuario.rol === 'admin' ? 'admin' : 'barbero';
-  const pantalla = rolNav && pantallaDe(rolNav, destino);
+  const nav = rolNav && mapa(rolNav);
+  const pantalla = nav && pantallaDe(nav, destino);
   const volver = () => {
     if (showAvatar) { setShowAvatar(false); return true; }
-    const a = rolNav && !setupPin ? atras(rolNav, pantalla) : null;
+    const a = nav && !setupPin ? atras(nav, pantalla) : null;
     if (a) setDestino(a);
     return !!a;
   };
@@ -438,18 +439,18 @@ export default function App() {
   }
 
   // BARBERO
-  const dentro = NAV.barbero.dentro[pantalla];
+  const dentro = nav.dentro[pantalla];
   // Mi evaluación is only for barber sessions (the master PIN never sees it)
-  const tabs = NAV.barbero.tabs.filter((t) => t.id !== 'evaluacion' || usuario.rol === 'barbero');
+  const tabs = nav.tabs.filter((t) => t.id !== 'evaluacion' || usuario.rol === 'barbero');
   const renderScreen = () => {
     switch (pantalla) {
-      case 'ganancias':  return <GananciasScreen   barbero={usuario} catalogo={catalogo} onVerTendencias={() => setDestino('tendencias')} />;
       case 'tendencias': return <TendenciasScreen  barbero={usuario} />;
       case 'registrar':  return <RegistrarScreen   barbero={usuario} catalogo={catalogo} />;
       case 'evaluacion': return <LimiteEvaluacion><MiEvaluacion barbero={usuario} /></LimiteEvaluacion>;
       case 'perfil':     return <ConfigScreen      onLogout={logout} onAvatar={() => setShowAvatar(true)} onPin={() => setDestino('pin')} />;
       case 'pin':        return <CambiarPin />;
-      default:           return <ColaScreen        barbero={usuario} catalogo={catalogo} onVerGanancias={() => setDestino('ganancias')} />;
+      case 'ahora':      return <ColaScreen        barbero={usuario} catalogo={catalogo} onVerGanancias={() => setDestino('ganancias')} />;
+      default:           return <GananciasScreen   barbero={usuario} catalogo={catalogo} onVerTendencias={() => setDestino('tendencias')} />;
     }
   };
 
@@ -506,7 +507,7 @@ export default function App() {
             </View>
           )}
 
-          <BarraAbajo tabs={tabs} activa={pestanaDe('barbero', pantalla)} onIr={setDestino} />
+          <BarraAbajo tabs={tabs} activa={pestanaDe(nav, pantalla)} onIr={setDestino} />
         </SafeAreaView>
       </SafeAreaProvider>
     </GestureHandlerRootView>

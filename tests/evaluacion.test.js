@@ -247,7 +247,7 @@ test('the screen has no month selector, picker or modal', () => {
 });
 
 test('the Mi evaluación tab is offered only to barber sessions (the master-PIN admin never sees it)', () => {
-  assert.match(app, /NAV\.barbero\.tabs\.filter\(\(t\) => t\.id !== 'evaluacion' \|\| usuario\.rol === 'barbero'\)/);
+  assert.match(app, /nav\.tabs\.filter\(\(t\) => t\.id !== 'evaluacion' \|\| usuario\.rol === 'barbero'\)/);
 });
 
 test('the cached answer of the barber is cleared on logout', () => {

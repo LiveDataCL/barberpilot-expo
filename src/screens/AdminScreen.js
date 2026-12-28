@@ -13,7 +13,7 @@ import Opcion from '../components/Opcion';
 import Volver from '../components/Volver';
 import BarraAbajo from '../components/BarraAbajo';
 import { preguntarSalir } from '../components/BotonSalir';
-import { NAV, pestanaDe } from '../navegacion';
+import { mapa, pestanaDe } from '../navegacion';
 import { hayWidget } from '../widget';
 import { useBarberos } from '../hooks/useBarberos';
 import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../services/api';
@@ -48,6 +48,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   // Live catalog when available; SERVICIOS_FALLBACK only as last resort.
   const SERVICIOS = (catalogo?.servicios && catalogo.servicios.length > 0) ? catalogo.servicios : SERVICIOS_FALLBACK;
   const preciosCargando = !catalogo || catalogo.cargando === true;
+  const nav = mapa('admin');
   // Sillas: the board state of each barber (GET /api/v2/sillas/estado), refreshed with the screen's 30 s cargar()
   const [sillas, setSillas] = useState(null);
   const [sillasErr, setSillasErr] = useState(null);
@@ -904,7 +905,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
 
   const renderMas = () => (
     <ScrollView style={s.scroll} contentContainerStyle={s.content}>
-      <Opcion icono="plus-circle" titulo="Registrar una venta" detalle="Un servicio que no pasó por una silla" onPress={() => onIr('registrar')} />
+      {nav.dentro.registrar && <Opcion icono="plus-circle" titulo="Registrar una venta" detalle="Un servicio que no pasó por una silla" onPress={() => onIr('registrar')} />}
       {hayWidget() && <Opcion icono="smartphone" titulo="Widget de este teléfono" detalle="El resumen del día en tu pantalla de inicio" onPress={() => onIr('widget')} />}
       <Opcion icono="shield" titulo="Equipos con huella" detalle="Quién entra como administrador sin PIN" onPress={() => onIr('huellas')} />
       <View style={{ marginBottom: 24 }}><SelectorTema /></View>
@@ -980,7 +981,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
     );
   };
 
-  const dentro = NAV.admin.dentro[pantalla];
+  const dentro = nav.dentro[pantalla];
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
       {dentro && <Volver titulo={dentro.titulo} onVolver={() => onIr(dentro.padre)} />}
@@ -1003,7 +1004,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
         )}
       </View>
 
-      <BarraAbajo tabs={NAV.admin.tabs} activa={pestanaDe('admin', pantalla)} onIr={onIr} avisos={{ agenda: badgeAgenda }} />
+      <BarraAbajo tabs={nav.tabs} activa={pestanaDe(nav, pantalla)} onIr={onIr} avisos={{ agenda: badgeAgenda }} />
 
       {renderCobroSheet()}
       {renderSinCobroSheet()}

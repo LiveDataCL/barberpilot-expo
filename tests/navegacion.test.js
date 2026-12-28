@@ -3,12 +3,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NAV, pantallaDe, pestanaDe, atras } from '../src/navegacion.js';
+import { NAV, APAGADAS, mapa, pantallaDe, pestanaDe, atras } from '../src/navegacion.js';
 
 const leer = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const app = leer('App.js'), admin = leer('src/screens/AdminScreen.js'), barra = leer('src/components/BarraAbajo.js');
 
-test('five tabs for each role, with full names', () => {
+test('what is on today: the barber has Ganancias, Evaluación and Perfil; the admin has five tabs and no loose sale', () => {
+  const ids = (rol) => mapa(rol).tabs.map((t) => t.id);
+  assert.deepEqual(ids('barbero'), ['ganancias', 'evaluacion', 'perfil']);
+  assert.deepEqual(ids('admin'), ['local', 'agenda', 'recibir', 'horario', 'mas']);
+  assert.equal('registrar' in mapa('admin').dentro, false);
+  assert.match(admin, /nav\.dentro\.registrar && <Opcion/, 'its row in Más goes with it');
+  for (const [rol, l] of Object.entries(APAGADAS)) for (const id of l) assert.ok(NAV[rol].tabs.some((t) => t.id === id) || NAV[rol].dentro[id], 'switched off, not deleted: ' + id);
+});
+
+test('a screen that is off cannot be opened by any way; switching it on brings it back in its place', () => {
+  const b = mapa('barbero'), a = mapa('admin');
+  assert.equal(pantallaDe(b, 'ahora'), 'ganancias'); assert.equal(pantallaDe(b, 'registrar'), 'ganancias'); assert.equal(pantallaDe(a, 'registrar'), 'local');
+  assert.deepEqual(mapa('barbero', []).tabs, NAV.barbero.tabs); assert.deepEqual(mapa('admin', []).dentro, NAV.admin.dentro);
+  assert.deepEqual(Object.keys(mapa('barbero', ['perfil']).dentro), ['tendencias'], 'an inner screen goes with its tab');
+});
+
+test('the barber keeps today\'s appointments, to read, in his first tab', () => {
+  assert.match(leer('src/screens/GananciasScreen.js'), /periodo === 'hoy' && <CitasDeHoy/);
+  assert.equal(/api\.post|updateStatus|TouchableOpacity/.test(leer('src/components/CitasDeHoy.js')), false);
+});
+
+test('five tabs for each role when everything is on, with full names', () => {
   for (const rol of ['barbero', 'admin']) {
     assert.equal(NAV[rol].tabs.length, 5, rol);
     for (const t of NAV[rol].tabs) { assert.equal(/\./.test(t.label), false, t.label); assert.ok(t.label.length <= 10 && t.icon, t.label); }
@@ -25,8 +46,8 @@ test('ids are not repeated, and every inner screen belongs to a tab of the same 
 });
 
 test('every screen of the map is drawn, and every inner one has something that opens it', () => {
-  for (const id of ['ganancias', 'tendencias', 'registrar', 'evaluacion', 'perfil', 'pin']) assert.match(app, new RegExp("case '" + id + "':"), id);
-  assert.match(app, /default:\s+return <ColaScreen/, 'ahora');
+  for (const id of ['ahora', 'tendencias', 'registrar', 'evaluacion', 'perfil', 'pin']) assert.match(app, new RegExp("case '" + id + "':"), id);
+  assert.match(app, /default:\s+return <GananciasScreen/, 'ganancias');
   for (const id of Object.keys(NAV.barbero.dentro)) assert.ok(app.includes(`setDestino('${id}')`), id);
   for (const id of ['local', 'resumen', 'agenda', 'recibir', 'horario', 'corregir', 'registrar', 'huellas', 'widget']) assert.ok(admin.includes(`pantalla === '${id}'`), id);
   assert.match(admin, /renderMas\(\)\s*\)\}/, 'mas');
@@ -42,24 +63,24 @@ test('what the old tabs held is still in the App', () => {
 });
 
 test('an unknown or old destination opens the first tab', () => {
-  assert.equal(pantallaDe('barbero', null), 'ahora');
-  assert.equal(pantallaDe('barbero', 'agenda'), 'ahora', 'the new appointment notice: a barber has no Agenda tab');
-  assert.equal(pantallaDe('admin', 'agenda'), 'agenda');
-  assert.equal(pantallaDe('admin', 'ganancias'), 'local', 'a barber screen is never opened in the admin view');
-  assert.equal(pantallaDe('barbero', 'huellas'), 'ahora', 'an admin screen is never opened in the barber view');
-  assert.equal(pantallaDe('barbero', 'constructor'), 'ahora');
+  const b = mapa('barbero'), a = mapa('admin');
+  assert.equal(pantallaDe(b, null), 'ganancias');
+  assert.equal(pantallaDe(b, 'agenda'), 'ganancias', 'the notice of an arrival or an appointment: a barber has no Agenda tab');
+  assert.equal(pantallaDe(a, 'agenda'), 'agenda');
+  assert.equal(pantallaDe(a, 'ganancias'), 'local', 'a barber screen is never opened in the admin view');
+  assert.equal(pantallaDe(b, 'huellas'), 'ganancias', 'an admin screen is never opened in the barber view');
+  assert.equal(pantallaDe(b, 'constructor'), 'ganancias');
 });
 
 test('Android back: inner screen → its tab → first tab → out of the App; never a loop', () => {
-  assert.equal(atras('barbero', 'pin'), 'perfil');
-  assert.equal(atras('barbero', 'perfil'), 'ahora');
-  assert.equal(atras('barbero', 'ahora'), null);
-  assert.equal(atras('admin', 'corregir'), 'horario');
-  for (const rol of ['barbero', 'admin']) for (const id of [...NAV[rol].tabs.map((t) => t.id), ...Object.keys(NAV[rol].dentro)]) {
-    let x = id, pasos = 0;
-    while (x) { x = atras(rol, x); pasos++; }
+  const m = mapa('barbero');
+  assert.equal(atras(m, 'pin'), 'perfil'); assert.equal(atras(m, 'perfil'), 'ganancias'); assert.equal(atras(m, 'ganancias'), null);
+  assert.equal(atras(mapa('admin'), 'corregir'), 'horario');
+  for (const x of [m, mapa('admin'), mapa('barbero', []), mapa('admin', [])]) for (const id of [...x.tabs.map((t) => t.id), ...Object.keys(x.dentro)]) {
+    let y = id, pasos = 0;
+    while (y) { y = atras(x, y); pasos++; }
     assert.ok(pasos <= 3, id);
-    assert.ok(NAV[rol].tabs.some((t) => t.id === pestanaDe(rol, id)), id + ' lights up a tab');
+    assert.ok(x.tabs.some((t) => t.id === pestanaDe(x, id)), id + ' lights up a tab');
   }
 });
 

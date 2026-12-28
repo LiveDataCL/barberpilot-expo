@@ -1,7 +1,7 @@
 // "Ganancias": everything the barber earned, in one place and worked out one way (services/ganancias.js). It replaces the old Hoy, Mi Mes and Cobrar
 // tabs and the figures that were in Perfil. Tendencias opens from here.
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, AppState } from 'react-native';
 import { Text, hoja, tono } from '../tema';
 import { COLORS, fmt, hoy, mesPeriodo, diaTexto, mesTexto } from '../constants';
 import { api } from '../services/api';
@@ -15,6 +15,7 @@ import MetaBanner from './MetaBanner';
 import AvisoIncompleto from '../components/AvisoIncompleto';
 import DesgloseServicio from '../components/DesgloseServicio';
 import Opcion from '../components/Opcion';
+import CitasDeHoy from '../components/CitasDeHoy';
 
 const PERIODOS = [
   { id: 'hoy',    label: 'Hoy',    accesible: 'Hoy' },
@@ -64,6 +65,12 @@ export default function GananciasScreen({ barbero, catalogo, onVerTendencias }) 
   }, [barbero, periodo, fechas]);
 
   useEffect(() => { cargar(); }, [cargar]);
+  // The first screen of the barber: today's figures refresh each minute while the App is in front, and any period when it comes back to the front.
+  useEffect(() => {
+    const id = periodo === 'hoy' ? setInterval(() => { if (AppState.currentState === 'active') cargar(true); }, 60000) : null;
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') cargar(true); });
+    return () => { if (id) clearInterval(id); sub.remove(); };
+  }, [cargar, periodo]);
   useEffect(() => { cargarIngresoPorServicio(api, barbero.bid).then(setIngresoPorServicio); }, [barbero.bid]);
 
   const elegir = (id) => {
@@ -124,6 +131,8 @@ export default function GananciasScreen({ barbero, catalogo, onVerTendencias }) 
               ))}
             </View>
           </View>
+
+          {periodo === 'hoy' && <CitasDeHoy bid={barbero.bid} />}
 
           <MetaBanner periodo={periodo} svc={d.n} bb={d.ganado} ingresoPorServicio={ingresoPorServicio} configNegocio={catalogo} />
 
