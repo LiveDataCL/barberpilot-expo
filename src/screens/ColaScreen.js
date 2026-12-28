@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  RefreshControl, ActivityIndicator, Alert, Linking,
+  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Linking,
 } from 'react-native';
+import { Text, hoja, tono } from '../tema';
 import * as Haptics from 'expo-haptics';
 import { COLORS, fmt, hoy } from '../constants';
 import { api } from '../services/api';
@@ -61,7 +61,7 @@ export default function ColaScreen({ barbero, catalogo }) {
   const [hoyData,      setHoyData]      = useState(null);
   const [loading,      setLoading]      = useState(true);
   const [refreshing,   setRefreshing]   = useState(false);
-  const [isAvailable,  setIsAvailable]  = useState(true);
+  const [disponible,   setDisponible]   = useState(null);   // the server's word: true, false, or null while unknown
   const [pending,      setPending]      = useState(new Set());
   const [sheetVisible, setSheetVisible] = useState(false);
 
@@ -69,16 +69,19 @@ export default function ColaScreen({ barbero, catalogo }) {
   const cargar = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [qData, aData, hData] = await Promise.all([
+      const [qData, aData, hData, bData] = await Promise.all([
         api.queue(barberId).catch(() => ({ ok: false })),
         api.agenda(barbero.bid, hoy()).catch(() => ({ ok: false })),
         api.hoy(barbero.bid).catch(() => ({ ok: false })),
+        api.get('/barberos').catch(() => null),
       ]);
       if (qData?.ok)  setQueue(qData.queue || []);
       if (aData?.ok)  setAgenda(
         (aData.appointments || []).filter(a => a.estado !== 'cancelado')
       );
       if (hData?.ok)  setHoyData(hData);
+      const yo = Array.isArray(bData) ? bData.find(b => b.bid === barbero.bid) : null;
+      setDisponible(yo && typeof yo.disponible === 'boolean' ? yo.disponible : null);
     } catch {}
     setLoading(false);
     setRefreshing(false);
@@ -106,21 +109,6 @@ export default function ColaScreen({ barbero, catalogo }) {
   const completados = hoyData?.servicios || 0;
   const facturado   = hoyData?.facturado  || 0;
   const ticketProm  = completados > 0 ? Math.round(facturado / completados) : 0;
-
-  // ── Toggle disponibilidad ──────────────────────────────────
-  const handleToggle = async () => {
-    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
-    if (isAvailable) {
-      const confirmar = () => setIsAvailable(false);
-      if (inService) {
-        Alert.alert('¿Seguro?', 'Hay un cliente en servicio activo.',
-          [{ text: 'Cancelar', style: 'cancel' },
-           { text: 'Confirmar', style: 'destructive', onPress: confirmar }]);
-      } else confirmar();
-    } else {
-      setIsAvailable(true);
-    }
-  };
 
   // ── Acciones de cola (walk-ins) ────────────────────────────
   const addPending    = (id) => setPending(p => new Set([...p, id]));
@@ -184,30 +172,25 @@ export default function ColaScreen({ barbero, catalogo }) {
           />
         }
       >
-        {/* ── Toggle disponibilidad ── */}
-        <TouchableOpacity
-          style={[s.toggle, isAvailable ? s.toggleOn : s.toggleOff]}
-          onPress={handleToggle}
-          activeOpacity={0.75}
-        >
-          <View style={[s.toggleDot, { backgroundColor: isAvailable ? COLORS.ok : COLORS.gold3 }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={[s.toggleLabel, { color: isAvailable ? COLORS.ok : COLORS.gold }]}>
-              {isAvailable ? 'Disponible' : 'No disponible'}
-            </Text>
-            <Text style={s.toggleSub}>
-              {isAvailable ? 'Toca para pausar tu cola' : 'Toca para reactivar'}
-            </Text>
+        {/* ── Disponibilidad: what the shop has marked (the front desk changes it; this phone only shows it) ── */}
+        {disponible !== null && (
+          <View style={[s.toggle, disponible ? s.toggleOn : s.toggleOff]} accessibilityRole="text">
+            <View style={[s.toggleDot, { backgroundColor: disponible ? COLORS.ok : COLORS.oroBorde }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.toggleLabel, { color: disponible ? COLORS.ok : COLORS.oro }]}>
+                {disponible ? 'Disponible' : 'No disponible'}
+              </Text>
+              <Text style={s.toggleSub}>
+                {disponible ? 'El local te puede asignar clientes' : 'No te asignan clientes. Avisa en el mesón cuando vuelvas.'}
+              </Text>
+            </View>
           </View>
-          <Text style={[s.toggleArrow, { color: isAvailable ? COLORS.ok : COLORS.gold3 }]}>
-            {isAvailable ? '✓' : '⏸'}
-          </Text>
-        </TouchableOpacity>
+        )}
 
         {/* ── EN SERVICIO AHORA ── */}
         {inService && (
           <View style={s.inServiceCard}>
-            <Text style={s.inServiceLabel}>EN SERVICIO AHORA</Text>
+            <Text style={s.inServiceLabel}>En servicio ahora</Text>
             <View style={s.inServiceRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.inServiceName}>{inService.client_name}</Text>
@@ -226,7 +209,7 @@ export default function ColaScreen({ barbero, catalogo }) {
               onPress={() => setSheetVisible(true)}
               disabled={sheetVisible}
             >
-              <Text style={s.btnCompletarTxt}>✅  Completar servicio</Text>
+              <Text style={s.btnCompletarTxt}>Completar y cobrar</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -234,7 +217,7 @@ export default function ColaScreen({ barbero, catalogo }) {
         {/* ── Cabecera sala de espera ── */}
         <View style={s.salaHeader}>
           <Text style={s.sectionLabel}>
-            SALA DE ESPERA  ·  {totalSala}{' '}
+            Sala de espera: {totalSala}{' '}
             {totalSala === 1 ? 'persona' : 'personas'}
           </Text>
           {(walkIns.length > 0 || citasActivas.length > 0) && (
@@ -242,13 +225,13 @@ export default function ColaScreen({ barbero, catalogo }) {
               {walkIns.length > 0 && (
                 <View style={s.legendChip}>
                   <View style={[s.legendDot, { backgroundColor: COLORS.gold }]} />
-                  <Text style={s.legendTxt}>{walkIns.length} walk-in</Text>
+                  <Text style={s.legendTxt}>{walkIns.length} sin cita</Text>
                 </View>
               )}
               {citasActivas.length > 0 && (
                 <View style={s.legendChip}>
                   <View style={[s.legendDot, { backgroundColor: COLORS.blue }]} />
-                  <Text style={s.legendTxt}>{citasActivas.length} agendado</Text>
+                  <Text style={s.legendTxt}>{citasActivas.length} con cita</Text>
                 </View>
               )}
             </View>
@@ -261,7 +244,7 @@ export default function ColaScreen({ barbero, catalogo }) {
             <Text style={s.emptyIco}>✂️</Text>
             <Text style={s.emptyTxt}>Sin clientes en espera</Text>
             <Text style={s.emptySub}>
-              Los walk-ins aparecen al hacer check-in.{'\n'}
+              Los clientes sin cita aparecen al hacer check-in.{'\n'}
               Las citas agendadas aparecen aquí el día de la reserva.
             </Text>
           </View>
@@ -283,11 +266,11 @@ export default function ColaScreen({ barbero, catalogo }) {
               {/* Badge de origen */}
               <View style={s.originRow}>
                 <View style={[s.originBadge, s.originWalkin]}>
-                  <Text style={[s.originTxt, { color: COLORS.gold }]}>🚶 WALK-IN</Text>
+                  <Text style={[s.originTxt, { color: COLORS.gold }]}>Sin cita</Text>
                 </View>
                 <View style={[s.statusBadge, isImminent ? s.badgeImminent : s.badgeWaiting]}>
                   <Text style={[s.statusTxt, isImminent ? s.statusImminent : s.statusWaiting]}>
-                    {isImminent ? '🔔 Próximo' : '⏳ En espera'}
+                    {isImminent ? 'Próximo' : 'En espera'}
                   </Text>
                 </View>
               </View>
@@ -311,12 +294,12 @@ export default function ColaScreen({ barbero, catalogo }) {
                   <View style={s.chip}><Text style={s.chipTxt}>☕ {entry.drink}</Text></View>
                 ) : null}
                 <View style={s.chip}>
-                  <Text style={s.chipTxt}>⏱ ~{entry.estimated_wait_min || 0} min espera</Text>
+                  <Text style={s.chipTxt}>~{entry.estimated_wait_min || 0} min espera</Text>
                 </View>
                 {citaLinked && (
-                  <View style={[s.chip, { backgroundColor: 'rgba(85,128,212,.1)' }]}>
+                  <View style={[s.chip, { backgroundColor: tono('blue', 0.1) }]}>
                     <Text style={[s.chipTxt, { color: COLORS.blue }]}>
-                      📅 Cita {citaLinked.hora_inicio?.slice(0, 5)}
+                      Cita {citaLinked.hora_inicio?.slice(0, 5)}
                     </Text>
                   </View>
                 )}
@@ -328,7 +311,7 @@ export default function ColaScreen({ barbero, catalogo }) {
                 disabled={isPending}
               >
                 <Text style={s.btnIniciarTxt}>
-                  {isPending ? 'Procesando…' : '▶  Iniciar servicio'}
+                  {isPending ? 'Procesando…' : 'Iniciar servicio'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -354,10 +337,10 @@ export default function ColaScreen({ barbero, catalogo }) {
               {/* Badge de origen */}
               <View style={s.originRow}>
                 <View style={[s.originBadge, s.originAgendado]}>
-                  <Text style={[s.originTxt, { color: COLORS.blue }]}>📅 AGENDADO</Text>
+                  <Text style={[s.originTxt, { color: COLORS.blue }]}>Con cita</Text>
                 </View>
                 {yaEnCola && (
-                  <View style={[s.originBadge, { backgroundColor: 'rgba(77,184,122,.12)', borderColor: COLORS.ok + '44' }]}>
+                  <View style={[s.originBadge, { backgroundColor: tono('ok', 0.12), borderColor: COLORS.ok + '44' }]}>
                     <Text style={[s.originTxt, { color: COLORS.ok }]}>✓ En cola</Text>
                   </View>
                 )}
@@ -378,12 +361,12 @@ export default function ColaScreen({ barbero, catalogo }) {
               <View style={s.chips}>
                 {cita.client_phone && (
                   <View style={s.chip}>
-                    <Text style={s.chipTxt}>📱 {cita.client_phone}</Text>
+                    <Text style={s.chipTxt}>{cita.client_phone}</Text>
                   </View>
                 )}
-                <View style={[s.chip, { backgroundColor: 'rgba(85,128,212,.1)' }]}>
+                <View style={[s.chip, { backgroundColor: tono('blue', 0.1) }]}>
                   <Text style={[s.chipTxt, { color: COLORS.blue }]}>
-                    🕐 {horaStr}{minsLabel}
+                    {horaStr}{minsLabel}
                   </Text>
                 </View>
               </View>
@@ -413,12 +396,12 @@ export default function ColaScreen({ barbero, catalogo }) {
         {/* ── Stats del día ── */}
         <View style={s.statsRow}>
           <View style={s.statCard}>
-            <Text style={[s.statVal, { color: COLORS.ok }]}>{completados}</Text>
-            <Text style={s.statLbl}>COMPLETADOS HOY</Text>
+            <Text style={[s.statVal, { color: COLORS.ok }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{completados}</Text>
+            <Text style={s.statLbl}>Completados hoy</Text>
           </View>
           <View style={s.statCard}>
-            <Text style={[s.statVal, { color: COLORS.gold }]}>${fmt(ticketProm)}</Text>
-            <Text style={s.statLbl}>TICKET PROMEDIO</Text>
+            <Text style={[s.statVal, { color: COLORS.gold }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(ticketProm)}</Text>
+            <Text style={s.statLbl}>Ticket promedio</Text>
           </View>
         </View>
       </ScrollView>
@@ -451,7 +434,7 @@ export default function ColaScreen({ barbero, catalogo }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   scroll:  { flex: 1, backgroundColor: COLORS.bg },
   content: { padding: 16, paddingBottom: 48 },
   center:  { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
@@ -459,14 +442,13 @@ const s = StyleSheet.create({
   // Toggle
   toggle: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
-    borderRadius: 16, padding: 18, marginBottom: 14, minHeight: 72,
+    borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 14, borderWidth: 1,
   },
-  toggleOn:    { backgroundColor: 'rgba(77,184,122,.1)',  borderWidth: 1.5, borderColor: COLORS.ok },
-  toggleOff:   { backgroundColor: 'rgba(201,168,76,.07)', borderWidth: 1.5, borderColor: COLORS.gold3 },
+  toggleOn:    { backgroundColor: tono('ok', 0.08), borderColor: tono('ok', 0.4) },
+  toggleOff:   { backgroundColor: COLORS.oroFondo, borderColor: COLORS.oroBorde },
   toggleDot:   { width: 14, height: 14, borderRadius: 7 },
-  toggleLabel: { fontSize: 19, fontWeight: '600', letterSpacing: 0.3 },
-  toggleSub:   { fontSize: 12, color: COLORS.text3, marginTop: 2 },
-  toggleArrow: { fontSize: 22, fontWeight: '700' },
+  toggleLabel: { fontSize: 17, fontWeight: '700' },
+  toggleSub:   { fontSize: 13, color: COLORS.text3, marginTop: 2 },
 
   // EN SERVICIO
   inServiceCard: {
@@ -475,85 +457,85 @@ const s = StyleSheet.create({
     borderLeftWidth: 4, borderLeftColor: COLORS.ok,
     padding: 16, marginBottom: 16,
   },
-  inServiceLabel:  { fontSize: 10, color: COLORS.ok, fontWeight: '700', letterSpacing: 2.5, textTransform: 'uppercase', marginBottom: 12 },
+  inServiceLabel:  { fontSize: 13, color: COLORS.ok, fontWeight: '700', marginBottom: 12 },
   inServiceRow:    { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   inServiceName:   { fontSize: 20, color: COLORS.text, fontWeight: '600' },
-  inServiceSvc:    { fontSize: 13, color: COLORS.text2, marginTop: 3 },
-  inServiceDrink:  { fontSize: 12, color: COLORS.text3, marginTop: 4 },
+  inServiceSvc:    { fontSize: 15, color: COLORS.text2, marginTop: 3 },
+  inServiceDrink:  { fontSize: 13, color: COLORS.text3, marginTop: 4 },
   elapsedBlock:    { alignItems: 'center', paddingLeft: 16, minWidth: 72 },
-  elapsedNum:      { fontSize: 30, color: COLORS.ok, fontWeight: '200', lineHeight: 34 },
-  elapsedLbl:      { fontSize: 9, color: COLORS.text3, letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 2 },
+  elapsedNum:      { fontSize: 26, color: COLORS.ok, fontWeight: '700', lineHeight: 34 },
+  elapsedLbl:      { fontSize: 13, color: COLORS.text3, marginTop: 2 },
 
   // Sala header
   salaHeader: { marginBottom: 12, gap: 6 },
-  sectionLabel: { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5, textTransform: 'uppercase', fontFamily: 'Montserrat_500Medium' },
+  sectionLabel: { fontSize: 15, color: COLORS.text, fontWeight: '700' },
   salaLegend:  { flexDirection: 'row', gap: 8 },
   legendChip:  { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot:   { width: 7, height: 7, borderRadius: 4 },
-  legendTxt:   { fontSize: 11, color: COLORS.text3 },
+  legendTxt:   { fontSize: 13, color: COLORS.text3 },
 
   // Cards generales
   card: {
     borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 10,
   },
   cardWalkin:  { backgroundColor: COLORS.s1, borderColor: COLORS.border },
-  cardImminent:{ backgroundColor: 'rgba(201,168,76,.05)', borderColor: COLORS.gold3 },
-  cardAgendado:{ backgroundColor: 'rgba(85,128,212,.04)', borderColor: 'rgba(85,128,212,.2)' },
+  cardImminent:{ backgroundColor: COLORS.s1, borderColor: COLORS.oroBorde, borderWidth: 2 },
+  cardAgendado:{ backgroundColor: COLORS.s1, borderColor: COLORS.border },
 
   // Origen badge
   originRow:     { flexDirection: 'row', gap: 8, marginBottom: 10, alignItems: 'center' },
   originBadge:   { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1 },
-  originWalkin:  { backgroundColor: 'rgba(201,168,76,.08)', borderColor: 'rgba(201,168,76,.2)' },
-  originAgendado:{ backgroundColor: 'rgba(85,128,212,.08)', borderColor: 'rgba(85,128,212,.2)' },
-  originTxt:     { fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+  originWalkin:  { backgroundColor: tono('gold', 0.08), borderColor: tono('gold', 0.2) },
+  originAgendado:{ backgroundColor: tono('blue', 0.08), borderColor: tono('blue', 0.2) },
+  originTxt:     { fontSize: 13, fontWeight: '700' },
 
   // Card body
   cardBody:  { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 10 },
   posCircle: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.s3, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  posCircleImminent: { backgroundColor: 'rgba(201,168,76,.15)' },
-  posNum:    { fontSize: 14, color: COLORS.text2, fontWeight: '700' },
-  horaCircle:{ width: 50, height: 34, borderRadius: 10, backgroundColor: 'rgba(85,128,212,.12)', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  horaNum:   { fontSize: 13, color: COLORS.blue, fontWeight: '700', letterSpacing: 0.3 },
+  posCircleImminent: { backgroundColor: tono('gold', 0.15) },
+  posNum:    { fontSize: 15, color: COLORS.text2, fontWeight: '700' },
+  horaCircle:{ width: 50, height: 34, borderRadius: 10, backgroundColor: tono('blue', 0.12), alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  horaNum:   { fontSize: 15, color: COLORS.blue, fontWeight: '700' },
 
   clientName: { fontSize: 17, color: COLORS.text, fontWeight: '600' },
-  clientSvc:  { fontSize: 13, color: COLORS.text2, marginTop: 3 },
+  clientSvc:  { fontSize: 15, color: COLORS.text2, marginTop: 3 },
 
   // Status badges
   statusBadge:    { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, alignSelf: 'flex-start', marginLeft: 'auto' },
-  badgeWaiting:   { backgroundColor: 'rgba(92,80,64,.4)' },
-  badgeImminent:  { backgroundColor: 'rgba(201,168,76,.14)', borderWidth: 1, borderColor: COLORS.gold3 },
-  statusTxt:      { fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  badgeWaiting:   { backgroundColor: COLORS.s3 },
+  badgeImminent:  { backgroundColor: COLORS.oroFondo, borderWidth: 1, borderColor: COLORS.oroBorde },
+  statusTxt:      { fontSize: 13, fontWeight: '700' },
   statusWaiting:  { color: COLORS.text3 },
-  statusImminent: { color: COLORS.gold },
+  statusImminent: { color: COLORS.oro },
 
   // Chips
   chips:   { flexDirection: 'row', gap: 8, marginBottom: 12, flexWrap: 'wrap' },
   chip:    { backgroundColor: COLORS.s3, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 5 },
-  chipTxt: { fontSize: 12, color: COLORS.text2 },
+  chipTxt: { fontSize: 13, color: COLORS.text2 },
 
   // Botones
   btn:             { borderRadius: 12, paddingVertical: 13, alignItems: 'center', minHeight: 48 },
-  btnIniciar:      { backgroundColor: COLORS.s3, borderWidth: 1, borderColor: COLORS.border2 },
-  btnCompletar:    { backgroundColor: 'rgba(77,184,122,.12)', borderWidth: 1, borderColor: COLORS.ok },
-  btnPasarCola:    { backgroundColor: 'rgba(85,128,212,.1)', borderWidth: 1, borderColor: 'rgba(85,128,212,.3)' },
+  btnIniciar:      { backgroundColor: COLORS.s1, borderWidth: 1.5, borderColor: COLORS.gold },
+  btnCompletar:    { backgroundColor: COLORS.gold },
+  btnPasarCola:    { backgroundColor: tono('blue', 0.1), borderWidth: 1, borderColor: tono('blue', 0.3) },
   btnDisabled:     { opacity: 0.4 },
-  btnIniciarTxt:   { fontSize: 15, color: COLORS.text,  fontWeight: '600', letterSpacing: 0.2 },
-  btnCompletarTxt: { fontSize: 15, color: COLORS.ok,    fontWeight: '600', letterSpacing: 0.2 },
-  btnPasarColaTxt: { fontSize: 15, color: COLORS.blue,  fontWeight: '600', letterSpacing: 0.2 },
+  btnIniciarTxt:   { fontSize: 17, color: COLORS.gold,  fontWeight: '600' },
+  btnCompletarTxt: { fontSize: 17, color: COLORS.sobre, fontWeight: '600' },
+  btnPasarColaTxt: { fontSize: 17, color: COLORS.blue,  fontWeight: '600' },
 
   // "Ya en cola" info
-  enColaInfo: { backgroundColor: 'rgba(77,184,122,.07)', borderRadius: 10, padding: 10, alignItems: 'center' },
-  enColaTxt:  { fontSize: 12, color: COLORS.ok },
+  enColaInfo: { backgroundColor: tono('ok', 0.07), borderRadius: 10, padding: 10, alignItems: 'center' },
+  enColaTxt:  { fontSize: 13, color: COLORS.ok },
 
   // Empty state
   empty:    { alignItems: 'center', paddingVertical: 40 },
-  emptyIco: { fontSize: 40, marginBottom: 10 },
-  emptyTxt: { fontSize: 16, color: COLORS.text3, marginBottom: 6 },
-  emptySub: { fontSize: 12, color: COLORS.text3, textAlign: 'center', lineHeight: 18 },
+  emptyIco: { fontSize: 44, marginBottom: 10 },
+  emptyTxt: { fontSize: 17, color: COLORS.text3, marginBottom: 6 },
+  emptySub: { fontSize: 13, color: COLORS.text3, textAlign: 'center', lineHeight: 20 },
 
   // Stats footer
   statsRow: { flexDirection: 'row', gap: 10, marginTop: 24 },
   statCard: { flex: 1, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16, alignItems: 'center' },
-  statVal:  { fontSize: 26, fontFamily: 'Montserrat_700Bold', marginBottom: 4 },
-  statLbl:  { fontSize: 9, color: COLORS.text3, letterSpacing: 2.5, textTransform: 'uppercase', fontFamily: 'Montserrat_500Medium' },
-});
+  statVal:  { fontSize: 20, fontFamily: 'Montserrat_700Bold', marginBottom: 4 },
+  statLbl:  { fontSize: 13, color: COLORS.text3, fontFamily: 'Montserrat_500Medium' },
+}));

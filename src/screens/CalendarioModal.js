@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Modal, Dimensions,
+  View, TouchableOpacity, Modal, Dimensions,
 } from 'react-native';
-import { COLORS } from '../constants';
+import { Text, hoja, tono } from '../tema';
+import { COLORS, fechaLocal } from '../constants';
 
 const { width } = Dimensions.get('window');
 
@@ -102,7 +103,7 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
         const d = new Date();
         const dia = d.getDay();
         d.setDate(d.getDate() - (dia === 0 ? 6 : dia - 1));
-        atajo(d.toISOString().slice(0, 10), hoyStr());
+        atajo(fechaLocal(d), hoyStr());
       }},
     { label: 'Este mes', fn: () => {
         const d = new Date();
@@ -119,14 +120,14 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
         const ld = new Date(y, d.getMonth() + 1, 0).getDate();
         atajo(y + '-' + m + '-01', y + '-' + m + '-' + String(ld).padStart(2, '0'));
       }},
-    { label: 'Ultimos 30 dias', fn: () => {
+    { label: 'Últimos 30 días', fn: () => {
         const d = new Date();
         d.setDate(d.getDate() - 30);
-        atajo(d.toISOString().slice(0, 10), hoyStr());
+        atajo(fechaLocal(d), hoyStr());
       }},
   ];
 
-  const CELDA = Math.floor((width - 40 - 28) / 7);
+  const CELDA = Math.floor((width - 40) / 7);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -138,7 +139,7 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             <Text style={s.titulo}>
               {fase === 'desde' ? 'Toca la fecha de inicio' : 'Toca la fecha de fin'}
             </Text>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top:10,bottom:10,left:10,right:10 }}>
+            <TouchableOpacity onPress={onClose} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Cerrar">
               <Text style={s.cerrar}>✕</Text>
             </TouchableOpacity>
           </View>
@@ -148,16 +149,16 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             <TouchableOpacity
               style={[s.rangoItem, fase === 'desde' && s.rangoOn]}
               onPress={() => setFase('desde')}>
-              <Text style={s.rangoLbl}>INICIO</Text>
+              <Text style={s.rangoLbl}>Inicio</Text>
               <Text style={[s.rangoVal, desde && { color: COLORS.text }]}>
                 {desde ? desde.slice(5).replace('-', '/') : '-- --'}
               </Text>
             </TouchableOpacity>
-            <Text style={{ color: COLORS.text3, fontSize: 18 }}>→</Text>
+            <Text style={{ color: COLORS.text3, fontSize: 20 }}>→</Text>
             <TouchableOpacity
               style={[s.rangoItem, fase === 'hasta' && s.rangoOn]}
               onPress={() => { if (desde) setFase('hasta'); }}>
-              <Text style={s.rangoLbl}>FIN</Text>
+              <Text style={s.rangoLbl}>Fin</Text>
               <Text style={[s.rangoVal, hasta && { color: COLORS.text }]}>
                 {hasta ? hasta.slice(5).replace('-', '/') : '-- --'}
               </Text>
@@ -211,15 +212,15 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
                   style={[
                     { width: CELDA, height: CELDA, alignItems: 'center',
                       justifyContent: 'center' },
-                    rango  && { backgroundColor: 'rgba(201,168,76,.15)', borderRadius: 0 },
+                    rango  && { backgroundColor: tono('gold', 0.15), borderRadius: 0 },
                     (esD || esH) && { backgroundColor: COLORS.gold,
                       borderRadius: CELDA / 2 },
                     (!valido || futuro) && { opacity: futuro ? 0.25 : 0 },
                   ]}>
                   <Text style={[
-                    { fontSize: 14, color: COLORS.text },
+                    { fontSize: 15, color: COLORS.text },
                     esHoyD && { color: COLORS.gold, fontWeight: '700' },
-                    (esD || esH) && { color: COLORS.bg, fontWeight: '700' },
+                    (esD || esH) && { color: COLORS.sobre, fontWeight: '700' },
                     rango  && { color: COLORS.gold },
                   ]}>
                     {valido ? dia : ''}
@@ -232,7 +233,7 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
           {/* Botones */}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <TouchableOpacity
-              style={{ flex: 1, padding: 14, backgroundColor: COLORS.s2,
+              style={{ flex: 1, padding: 14, minHeight: 48, justifyContent: 'center', backgroundColor: COLORS.s2, borderWidth: 1, borderColor: COLORS.border2,
                 borderRadius: 12, alignItems: 'center' }}
               onPress={() => { setDesde(null); setHasta(null); setFase('desde'); }}>
               <Text style={{ color: COLORS.text2, fontWeight: '600' }}>Limpiar</Text>
@@ -243,8 +244,8 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
                 borderRadius: 12, alignItems: 'center' }}
               onPress={aplicar}
               disabled={!desde}>
-              <Text style={{ color: desde ? COLORS.bg : COLORS.text3,
-                fontWeight: '700', fontSize: 14 }}>
+              <Text style={{ color: desde ? COLORS.sobre : COLORS.text3,
+                fontWeight: '700', fontSize: 15 }}>
                 {desde
                   ? (hasta && hasta !== desde
                       ? desde.slice(5) + ' al ' + hasta.slice(5)
@@ -260,31 +261,30 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
   );
 }
 
-const s = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,.82)', justifyContent: 'flex-end' },
+const s = hoja(() => ({
+  overlay: { flex: 1, backgroundColor: COLORS.velo, justifyContent: 'flex-end' },
   box:     { backgroundColor: COLORS.s1, borderTopLeftRadius: 24,
     borderTopRightRadius: 24, padding: 20, paddingBottom: 40 },
   hdr:     { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 16 },
-  titulo:  { fontSize: 16, color: COLORS.text, fontWeight: '600' },
-  cerrar:  { fontSize: 22, color: COLORS.text3 },
+  titulo:  { fontSize: 17, color: COLORS.text, fontWeight: '600' },
+  cerrar:  { fontSize: 26, color: COLORS.text3 },
   rangoRow:{ flexDirection: 'row', alignItems: 'center', gap: 10,
     backgroundColor: COLORS.s2, borderRadius: 12, padding: 12, marginBottom: 14 },
   rangoItem: { flex: 1, alignItems: 'center', padding: 8, borderRadius: 8 },
   rangoOn: { borderWidth: 1.5, borderColor: COLORS.gold,
-    backgroundColor: 'rgba(201,168,76,.12)' },
-  rangoLbl: { fontSize: 9, color: COLORS.text3, letterSpacing: 2,
-    textTransform: 'uppercase', marginBottom: 4 },
+    backgroundColor: tono('gold', 0.12) },
+  rangoLbl: { fontSize: 13, color: COLORS.text3, marginBottom: 4 },
   rangoVal: { fontSize: 20, color: COLORS.text3, fontWeight: '600' },
-  atajoBtn: { paddingHorizontal: 10, paddingVertical: 6, backgroundColor: COLORS.s2,
+  atajoBtn: { paddingHorizontal: 14, minHeight: 48, justifyContent: 'center', backgroundColor: COLORS.s2,
     borderRadius: 20, borderWidth: 1, borderColor: COLORS.border },
-  atajoTxt: { fontSize: 12, color: COLORS.text2 },
+  atajoTxt: { fontSize: 13, color: COLORS.text2 },
   navRow:  { flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', marginBottom: 10 },
-  navBtn:  { width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: COLORS.s2, borderRadius: 18 },
-  navTxt:  { fontSize: 22, color: COLORS.text, lineHeight: 26 },
-  mesTxt:  { fontSize: 16, color: COLORS.text, fontWeight: '600' },
-  diaLbl:  { textAlign: 'center', fontSize: 11, color: COLORS.text3,
-    fontWeight: '600', letterSpacing: 1 },
-});
+  navBtn:  { width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: COLORS.s2, borderRadius: 24, borderWidth: 1, borderColor: COLORS.border },
+  navTxt:  { fontSize: 26, color: COLORS.text, lineHeight: 30 },
+  mesTxt:  { fontSize: 17, color: COLORS.text, fontWeight: '600' },
+  diaLbl:  { textAlign: 'center', fontSize: 13, color: COLORS.text3,
+    fontWeight: '600' },
+}));

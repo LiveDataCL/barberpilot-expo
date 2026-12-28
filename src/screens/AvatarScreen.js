@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, ActivityIndicator, Image,
+  View, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Image,
 } from 'react-native';
+import { Text, hoja, tono, legible } from '../tema';
 import * as SecureStore from 'expo-secure-store';
 import { COLORS } from '../constants';
 
@@ -45,14 +45,14 @@ export default function AvatarScreen({ barbero, avatarImage, onClose }) {
       <View style={s.header}>
         <Text style={s.title}>Tu avatar</Text>
         <TouchableOpacity onPress={() => onClose(null)}
-          hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}>
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Cerrar">
           <Text style={s.close}>✕</Text>
         </TouchableOpacity>
       </View>
 
       {/* Preview */}
       <View style={s.preview}>
-        <View style={[s.avatarBig, { backgroundColor: barbero.bg }]}>
+        <View style={[s.avatarBig, { backgroundColor: tono(legible(barbero.color), 0.14) }]}>
           {avatarImage
             ? <Image source={{ uri: avatarImage }} style={s.avatarImg} />
             : <Text style={s.avatarBigTxt}>{emoji}</Text>
@@ -61,7 +61,7 @@ export default function AvatarScreen({ barbero, avatarImage, onClose }) {
         <Text style={s.previewNom}>{barbero.nombre}</Text>
         <Text style={s.adminNote}>
           {avatarImage
-            ? '📸 Foto actualizada por el administrador'
+            ? 'Foto actualizada por el administrador'
             : 'Tu foto la actualiza el administrador'}
         </Text>
       </View>
@@ -100,8 +100,8 @@ export default function AvatarScreen({ barbero, avatarImage, onClose }) {
           </TouchableOpacity>
           <TouchableOpacity style={s.btnGuardar} onPress={guardar} disabled={guardando}>
             {guardando
-              ? <ActivityIndicator color={COLORS.bg} />
-              : <Text style={s.btnGuardarTxt}>✓ Guardar</Text>}
+              ? <ActivityIndicator color={COLORS.sobre} />
+              : <Text style={s.btnGuardarTxt}>Guardar</Text>}
           </TouchableOpacity>
         </View>
       )}
@@ -110,42 +110,42 @@ export default function AvatarScreen({ barbero, avatarImage, onClose }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   container:    { flex: 1, backgroundColor: COLORS.bg },
 
   header:       { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', padding: 18, paddingTop: 24 },
   title:        { fontSize: 20, color: COLORS.text, fontWeight: '600' },
-  close:        { fontSize: 22, color: COLORS.text3 },
+  close:        { fontSize: 26, color: COLORS.text3 },
 
   preview:      { alignItems: 'center', paddingVertical: 20 },
   avatarBig:    { width: 96, height: 96, borderRadius: 48,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 10, overflow: 'hidden' },
-  avatarBigTxt: { fontSize: 50 },
+  avatarBigTxt: { fontSize: 44 },
   avatarImg:    { width: 96, height: 96, borderRadius: 48 },
-  previewNom:   { fontSize: 18, color: COLORS.text, fontWeight: '500', marginBottom: 6 },
-  adminNote:    { fontSize: 13, color: COLORS.text3, textAlign: 'center', paddingHorizontal: 32 },
+  previewNom:   { fontSize: 20, color: COLORS.text, fontWeight: '500', marginBottom: 6 },
+  adminNote:    { fontSize: 15, color: COLORS.text3, textAlign: 'center', paddingHorizontal: 32 },
 
   cats:         { flexGrow: 0, marginBottom: 12 },
-  catBtn:       { paddingHorizontal: 14, paddingVertical: 8, marginRight: 8,
+  catBtn:       { paddingHorizontal: 14, minHeight: 48, justifyContent: 'center', marginRight: 8,
     backgroundColor: COLORS.s2, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border },
-  catBtnOn:     { borderColor: COLORS.gold, backgroundColor: 'rgba(201,168,76,.1)' },
-  catTxt:       { fontSize: 13, color: COLORS.text2 },
+  catBtnOn:     { borderColor: COLORS.gold, backgroundColor: tono('gold', 0.1) },
+  catTxt:       { fontSize: 15, color: COLORS.text2 },
 
   grid:         { flexDirection: 'row', flexWrap: 'wrap',
     paddingHorizontal: 14, paddingBottom: 20, gap: 6 },
   emojiBtn:     { width: 60, height: 60, alignItems: 'center', justifyContent: 'center',
     backgroundColor: COLORS.s2, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border },
-  emojiBtnOn:   { borderColor: COLORS.gold, backgroundColor: 'rgba(201,168,76,.15)' },
+  emojiBtnOn:   { borderColor: COLORS.gold, backgroundColor: tono('gold', 0.15) },
   emojiTxt:     { fontSize: 32 },
 
   footer:       { flexDirection: 'row', gap: 10, margin: 18 },
   btnCancelar:  { flex: 1, padding: 16, borderRadius: 14, alignItems: 'center',
     borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.s2 },
-  btnCancelarTxt: { fontSize: 16, color: COLORS.text2, fontWeight: '600' },
+  btnCancelarTxt: { fontSize: 17, color: COLORS.text2, fontWeight: '600' },
 
   btnGuardar:   { flex: 2, padding: 16, borderRadius: 14, alignItems: 'center',
     backgroundColor: COLORS.gold },
-  btnGuardarTxt:{ fontSize: 17, color: COLORS.bg, fontWeight: '700' },
-});
+  btnGuardarTxt:{ fontSize: 17, color: COLORS.sobre, fontWeight: '700' },
+}));

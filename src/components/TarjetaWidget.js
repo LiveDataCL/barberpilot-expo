@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, TouchableOpacity, Alert } from 'react-native';
 import * as Device from 'expo-device';
 import { COLORS } from '../constants';
+import { Text, hoja } from '../tema';
 import { servicioWidget, hayWidget, actualizarWidget, ponerEnInicio } from '../widget';
 
 // Admin → Resumen: turns the home screen widget on for THIS phone, places it and takes it away. Hidden where the App has no widget.
@@ -58,13 +59,13 @@ export default function TarjetaWidget() {
   );
 }
 
-const s = StyleSheet.create({
-  caja:     { marginTop: 24, backgroundColor: COLORS.s2, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
-  titulo:   { fontSize: 15, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
-  texto:    { fontSize: 13, color: COLORS.text2, marginTop: 6, lineHeight: 19, fontFamily: 'Montserrat_400Regular' },
+const s = hoja(() => ({
+  caja:     { marginTop: 24, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
+  titulo:   { fontSize: 17, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
+  texto:    { fontSize: 15, color: COLORS.text2, marginTop: 6, lineHeight: 21, fontFamily: 'Montserrat_400Regular' },
   fila:     { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
-  boton:    { flex: 1, backgroundColor: COLORS.gold, borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
-  botonTxt: { fontSize: 14, color: COLORS.bg, fontFamily: 'Montserrat_700Bold' },
-  quitar:   { paddingVertical: 13, paddingHorizontal: 14 },
-  quitarTxt:{ fontSize: 14, color: COLORS.text2, fontFamily: 'Montserrat_500Medium' },
-});
+  boton:    { flex: 1, backgroundColor: COLORS.gold, borderRadius: 12, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+  botonTxt: { fontSize: 17, color: COLORS.sobre, fontFamily: 'Montserrat_700Bold' },
+  quitar:   { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
+  quitarTxt:{ fontSize: 15, color: COLORS.text2, fontFamily: 'Montserrat_500Medium' },
+}));

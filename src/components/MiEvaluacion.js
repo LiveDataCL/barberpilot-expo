@@ -4,7 +4,8 @@
 // Pull to refresh. The last good answer is cached on the device (src/services/evaluacionCache.js).
 // Type: Montserrat (loaded by App.js) at 400/500/700. Minimum sizes: 13 for secondary text, 15 for body, 14 for status lines.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
+import { Text, hoja } from '../tema';
 import { COLORS } from '../constants';
 import { fetchAutenticado } from '../services/api';
 import { TEXTOS, resolverEstado, vistaDe, mesDe } from '../services/evaluacion';
@@ -158,26 +159,26 @@ export default function MiEvaluacion({ barbero }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = hoja(() => ({
   scroll: { flex: 1, backgroundColor: COLORS.bg },
   contenido: { padding: 16, paddingBottom: 32 },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
-  actualizado: { fontSize: 13, fontFamily: REG, color: COLORS.text2, marginBottom: 8 },
-  sinConexion: { backgroundColor: '#3a2f10', borderColor: COLORS.gold3, borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 },
-  sinConexionTxt: { color: COLORS.gold2, fontSize: 14, fontFamily: BOLD },
+  actualizado: { fontSize: 15, fontFamily: REG, color: COLORS.text2, marginBottom: 8 },
+  sinConexion: { backgroundColor: COLORS.oroFondo, borderColor: COLORS.oroBorde, borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 },
+  sinConexionTxt: { color: COLORS.oro, fontSize: 15, fontFamily: BOLD },
   aviso: { backgroundColor: COLORS.s1, borderColor: COLORS.border, borderWidth: 1, borderRadius: 10, padding: 18, marginTop: 8 },
-  avisoTxt: { color: COLORS.text, fontSize: 16, fontFamily: REG },
+  avisoTxt: { color: COLORS.text, fontSize: 17, fontFamily: REG },
   fila: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  provisional: { fontSize: 13, fontFamily: MED, color: COLORS.gold2, backgroundColor: COLORS.s2, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden' },
-  puntajeBloque: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
-  puntaje: { fontSize: 40, fontFamily: BOLD, color: COLORS.gold2 },
-  puntajeMax: { fontSize: 16, fontFamily: MED, color: COLORS.text2 },
+  provisional: { fontSize: 15, fontFamily: MED, color: COLORS.gold2, backgroundColor: COLORS.s2, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden' },
+  puntajeBloque: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 8 },
+  puntaje: { fontSize: 44, fontFamily: BOLD, color: COLORS.gold2 },
+  puntajeMax: { fontSize: 17, fontFamily: MED, color: COLORS.text2 },
   tier: { backgroundColor: COLORS.s2, borderColor: COLORS.border2, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
-  tierTxt: { fontSize: 18, fontFamily: BOLD, color: COLORS.text },
-  bono: { fontSize: 15, fontFamily: MED, color: COLORS.text },
-  bonoNota: { fontSize: 13, fontFamily: REG, color: COLORS.text2, marginBottom: 6 },
+  tierTxt: { fontSize: 20, fontFamily: BOLD, color: COLORS.text },
+  bono: { fontSize: 17, fontFamily: MED, color: COLORS.text },
+  bonoNota: { fontSize: 15, fontFamily: REG, color: COLORS.text2, marginBottom: 6 },
   metaLocal: { marginBottom: 12 },
-  metaLocalTxt: { fontSize: 15, fontFamily: MED, color: COLORS.text, marginBottom: 6 },
+  metaLocalTxt: { fontSize: 17, fontFamily: MED, color: COLORS.text, marginBottom: 6 },
   barraWrap: { position: 'relative' },
   barra: { height: 10, borderRadius: 999, backgroundColor: COLORS.s2, borderColor: COLORS.border2, borderWidth: 1, overflow: 'hidden' },
   barraRelleno: { height: '100%', backgroundColor: COLORS.gold },
@@ -185,22 +186,22 @@ const s = StyleSheet.create({
   // the tick sits outside the bar's clipping box, so it can rise above and below the bar
   ritmoMarca: { position: 'absolute', top: -4, bottom: -4, width: 3, marginLeft: -1.5, backgroundColor: COLORS.text, borderRadius: 2 },
   ritmoBloque: { marginTop: 8 },
-  ritmoTxt: { fontSize: 13, fontFamily: MED, color: COLORS.text },
+  ritmoTxt: { fontSize: 15, fontFamily: MED, color: COLORS.text },
   proyFinBloque: { marginTop: 8 },
-  proyFinTxt: { fontSize: 15, fontFamily: MED, color: COLORS.text },
-  proyFinNota: { fontSize: 13, fontFamily: REG, color: COLORS.text2, marginTop: 2 },
-  disq: { backgroundColor: '#3a1414', borderColor: '#7a2a2a', borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 },
-  disqTxt: { color: '#f5b5b5', fontSize: 14, fontFamily: BOLD },
+  proyFinTxt: { fontSize: 17, fontFamily: MED, color: COLORS.text },
+  proyFinNota: { fontSize: 15, fontFamily: REG, color: COLORS.text2, marginTop: 2 },
+  disq: { backgroundColor: COLORS.rojoFondo, borderColor: COLORS.red, borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 },
+  disqTxt: { color: COLORS.red, fontSize: 15, fontFamily: BOLD },
   proyeccion: { backgroundColor: COLORS.s1, borderColor: COLORS.border2, borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, padding: 12, marginBottom: 12 },
-  proyeccionTxt: { color: COLORS.text, fontSize: 15, fontFamily: REG },
-  proyeccionBase: { color: COLORS.text2, fontSize: 13, fontFamily: REG, marginTop: 4 },
+  proyeccionTxt: { color: COLORS.text, fontSize: 17, fontFamily: REG },
+  proyeccionBase: { color: COLORS.text2, fontSize: 15, fontFamily: REG, marginTop: 4 },
   bloque: { backgroundColor: COLORS.s1, borderColor: COLORS.border, borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 12 },
-  seccion: { fontSize: 13, fontFamily: BOLD, color: COLORS.text2, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 10 },
+  seccion: { fontSize: 15, fontFamily: BOLD, color: COLORS.text2, marginBottom: 10 },
   filaPunto: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 8, borderBottomColor: COLORS.border, borderBottomWidth: StyleSheet.hairlineWidth },
-  punto: { fontSize: 15, fontFamily: REG, color: COLORS.text },
-  detalle: { fontSize: 13, fontFamily: REG, color: COLORS.text2, marginTop: 2 },
-  puntoNum: { fontSize: 15, fontFamily: MED, color: COLORS.text, fontVariant: ['tabular-nums'], minWidth: 64, textAlign: 'right' },
-  tend: { fontSize: 13, fontFamily: MED, minWidth: 96, textAlign: 'right' },
+  punto: { fontSize: 17, fontFamily: REG, color: COLORS.text },
+  detalle: { fontSize: 15, fontFamily: REG, color: COLORS.text2, marginTop: 2 },
+  puntoNum: { fontSize: 17, fontFamily: MED, color: COLORS.text, fontVariant: ['tabular-nums'], minWidth: 64, textAlign: 'right' },
+  tend: { fontSize: 15, fontFamily: MED, minWidth: 96, textAlign: 'right' },
   tend_up: { color: COLORS.ok }, tend_down: { color: COLORS.red }, tend_flat: { color: COLORS.text2 }, tend_insufficient: { color: COLORS.text3 },
-  mejora: { fontSize: 15, fontFamily: REG, color: COLORS.text, marginBottom: 6 },
-});
+  mejora: { fontSize: 17, fontFamily: REG, color: COLORS.text, marginBottom: 6 },
+}));

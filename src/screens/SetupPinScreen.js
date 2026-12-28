@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView,
+  View, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
+import { Text, TextInput, hoja, tono } from '../tema';
 import * as SecureStore from 'expo-secure-store';
 import { API_URL, COLORS } from '../constants';
 
@@ -106,7 +106,7 @@ export default function SetupPinScreen({ perfil, loginPin, onDone }) {
           disabled={loading}
           activeOpacity={0.8}>
           {loading
-            ? <ActivityIndicator color="#0a0806" size="small" />
+            ? <ActivityIndicator color={COLORS.sobre} size="small" />
             : <Text style={s.btnTxt}>Guardar PIN</Text>
           }
         </TouchableOpacity>
@@ -115,33 +115,31 @@ export default function SetupPinScreen({ perfil, loginPin, onDone }) {
   );
 }
 
-const s = StyleSheet.create({
-  root:     { flex: 1, backgroundColor: '#1a1916' },
+const s = hoja(() => ({
+  root:     { flex: 1, backgroundColor: COLORS.bg },
   inner:    { flexGrow: 1, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 32, paddingVertical: 48 },
   logoMark: { width: 64, height: 64, borderRadius: 32,
-    backgroundColor: 'rgba(201,168,76,.15)', borderWidth: 1,
-    borderColor: 'rgba(201,168,76,.35)', alignItems: 'center',
+    backgroundColor: tono('gold', 0.15), borderWidth: 1,
+    borderColor: tono('gold', 0.35), alignItems: 'center',
     justifyContent: 'center', marginBottom: 28 },
-  logoGlyph:{ fontSize: 26, color: '#c9a84c' },
-  title:    { fontSize: 28, color: '#f0ebe0', textAlign: 'center', marginBottom: 10,
-    fontFamily: 'Montserrat_700Bold', letterSpacing: 0.3 },
-  subtitle: { fontSize: 14, color: '#9c8f78', textAlign: 'center', lineHeight: 21,
+  logoGlyph:{ fontSize: 26, color: COLORS.gold },
+  title:    { fontSize: 26, color: COLORS.text, textAlign: 'center', marginBottom: 10,
+    fontFamily: 'Montserrat_700Bold' },
+  subtitle: { fontSize: 15, color: COLORS.text2, textAlign: 'center', lineHeight: 21,
     marginBottom: 36, fontFamily: 'Montserrat_400Regular' },
   field:    { width: '100%', marginBottom: 18 },
-  label:    { fontSize: 11, color: '#c9a84c', letterSpacing: 2,
-    textTransform: 'uppercase', marginBottom: 8, fontFamily: 'Montserrat_500Medium' },
-  input:    { width: '100%', height: 52, borderWidth: 1, borderColor: '#2a2318',
-    borderRadius: 10, backgroundColor: '#111009', color: '#f0ebe0',
-    fontSize: 22, textAlign: 'center', letterSpacing: 10,
+  label:    { fontSize: 13, color: COLORS.gold, marginBottom: 8, fontFamily: 'Montserrat_500Medium' },
+  input:    { width: '100%', height: 52, borderWidth: 1, borderColor: COLORS.border,
+    borderRadius: 10, backgroundColor: COLORS.s1, color: COLORS.text,
+    fontSize: 26, textAlign: 'center',
     fontFamily: 'Montserrat_700Bold' },
-  msgTxt:   { fontSize: 13, textAlign: 'center', marginBottom: 12,
+  msgTxt:   { fontSize: 15, textAlign: 'center', marginBottom: 12,
     fontFamily: 'Montserrat_400Regular' },
-  msgOk:    { color: '#4db87a' },
-  msgErr:   { color: '#e05555' },
-  btn:      { width: '100%', height: 52, backgroundColor: '#c9a84c',
+  msgOk:    { color: COLORS.ok },
+  msgErr:   { color: COLORS.red },
+  btn:      { width: '100%', height: 52, backgroundColor: COLORS.gold,
     borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   btnDis:   { opacity: 0.5 },
-  btnTxt:   { fontSize: 15, color: '#0a0806', fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 0.5 },
-});
+  btnTxt:   { fontSize: 17, color: COLORS.sobre, fontFamily: 'Montserrat_700Bold' },
+}));

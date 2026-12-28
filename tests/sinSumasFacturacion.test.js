@@ -37,7 +37,7 @@ test('Mi Mes, Cobrar, Hoy and Tendencias: the displayed sums are earnings (bb + 
   assert.match(hoy, /const bb\s+= regs\.reduce\(\(a,r\) => a\+\(r\.bb\|\|0\)\+\(r\.propina\|\|0\), 0\);/);
   const ten = leer('src/screens/TendenciasScreen.js');
   assert.match(ten, /const ingreso = \(reg\.bb \|\| 0\) \+ \(reg\.propina \|\| 0\);/);
-  assert.match(ten, /GANANCIAS POR HORA/);
+  assert.match(ten, /Ganancias por hora/);
 });
 
 test('Hoy, Mi Mes, Cobrar and Cola: the billed total is never rendered (it feeds only the ticket average or nothing)', () => {

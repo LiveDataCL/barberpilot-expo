@@ -1,8 +1,6 @@
 // What the home screen widget says, as plain data. No React, no native code, no network: tested with node.
 // estado: 'ok' | 'sin_conexion' (last data kept) | 'sin_activar' | 'apagado'. datos: the body of GET /api/v2/widget/hoy, or null.
 
-export const TONOS = { ocupado: '#e8c97a', espera: '#8fb0f0', libre: '#6fd39a', fuera: '#9c8f78' };
-
 // Text (long, and short for the low widget) and tone of one barber. The words carry the state; the color only repeats it.
 export function textoBarbero(b) {
   const r = (texto, corto, tono) => ({ texto, corto, tono });

@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  RefreshControl, ActivityIndicator, Switch, Alert,
+  View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert,
 } from 'react-native';
-import { API_URL, COLORS, fmt, fmtM, mesPeriodo, hoy, TODOS_PERFILES } from '../constants';
+import { Text, hoja, tono } from '../tema';
+import { COLORS, fmt, mesPeriodo, hoy } from '../constants';
 import * as SecureStore from 'expo-secure-store';
 import { api, fetchAutenticado } from '../services/api';
-import { etiquetaPago, iconoPago } from '../services/pagos';
+import { etiquetaPago, iconoPago, colorPago } from '../services/pagos';
+import { ventasBarbero, inicioSemana } from '../services/ventas';
+import AvisoIncompleto from '../components/AvisoIncompleto';
+import SelectorTema from '../components/SelectorTema';
 import MiEvaluacion from '../components/MiEvaluacion';
 import LimiteEvaluacion from '../components/LimiteEvaluacion';
 
@@ -25,6 +28,7 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
   const [datos,     setDatos]     = useState(null);
   const [loading,   setLoading]   = useState(false);
   const [refreshing,setRefreshing]= useState(false);
+  const [faltan,    setFaltan]    = useState([]);   // days or months the server did not answer
   // Cambio de PIN
   const [pinActual,  setPinActual]  = useState('');
   const [pinNuevo,   setPinNuevo]   = useState('');
@@ -36,42 +40,14 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
   const cargarDatos = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      // Calcular fecha desde/hasta según período
-      const hoyStr = hoy();
-      let desde = hoyStr;
-      if (periodo === 'semana') {
-        const d = new Date(); d.setDate(d.getDate() - 7);
-        desde = d.toISOString().slice(0,10);
-      } else if (periodo === 'mes') {
-        desde = mesPeriodo() + '-01';
-      } else if (periodo === 'todo') {
-        desde = '2026-01-01';
-      }
-
-      // Cargar todos los registros del período
-      const dias = [];
-      let cur = new Date(desde + 'T12:00:00');
-      const fin = new Date(hoyStr + 'T12:00:00');
-      while (cur <= fin) {
-        dias.push(cur.toISOString().slice(0,10));
-        cur.setDate(cur.getDate() + 1);
-      }
-
-      const results = await Promise.all(
-        dias.map(f =>
-          fetchAutenticado(`/registros/dia?fecha=${f}`)
-            .then(r => r.json()).catch(() => ({ ok: false, registros: [] }))
-        )
-      );
-
-      let regs = [];
-      results.forEach(r => {
-        if (r.ok && r.registros) {
-          regs = regs.concat(
-            r.registros.filter(x => x.bid === barbero.bid)
-          );
-        }
-      });
+      const hasta = hoy();
+      const desde = periodo === 'semana' ? inicioSemana()
+        : periodo === 'mes'  ? mesPeriodo() + '-01'
+        : periodo === 'todo' ? '2026-01-01'
+        : hasta;
+      const r = await ventasBarbero(api, barbero.bid, desde, hasta);
+      let regs = r.registros;
+      setFaltan(r.faltan);
 
       // Aplicar filtro de pago
       if (filtroPago !== 'Todos') {
@@ -177,7 +153,7 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
   ) : null;
   if (puedeEvaluacion && vista === 'evaluacion') return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      {segmentos}
+      <View style={{ paddingHorizontal: 18, paddingTop: 18 }}>{segmentos}</View>
       <LimiteEvaluacion>
         <MiEvaluacion barbero={barbero} />
       </LimiteEvaluacion>
@@ -194,7 +170,7 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
     >
       {segmentos}
       {/* ── FILTRO PERÍODO ─────────────────────────────── */}
-      <Text style={s.secLbl}>PERÍODO</Text>
+      <Text style={s.secLbl}>Período</Text>
       <View style={s.chips}>
         {PERIODOS.map(p => (
           <TouchableOpacity key={p.id}
@@ -207,8 +183,8 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
         ))}
       </View>
 
-      {/* ── FILTRO FORMA DE PAGO ────────────────────────── */}
-      <Text style={[s.secLbl, { marginTop: 20 }]}>FORMA DE PAGO</Text>
+      {/* ── FILTRO Forma de pago ────────────────────────── */}
+      <Text style={[s.secLbl, { marginTop: 20 }]}>Forma de pago</Text>
       <View style={s.chips}>
         {PAGOS_OPT.map(p => (
           <TouchableOpacity key={p}
@@ -228,24 +204,25 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
         </View>
       ) : datos ? (
         <>
+          <AvisoIncompleto faltan={faltan} onReintentar={() => cargarDatos()} />
           {/* Resumen */}
           <View style={[s.card, { marginTop: 20 }]}>
-            <Text style={s.cardTitle}>RESUMEN DEL PERÍODO</Text>
+            <Text style={s.cardTitle}>Resumen del período</Text>
             <View style={s.grid2}>
               <View style={s.statCard}>
-                <Text style={s.statVal}>{datos.n}</Text>
+                <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{datos.n}</Text>
                 <Text style={s.statLbl}>Servicios</Text>
               </View>
               <View style={[s.statCard, s.statGreen]}>
-                <Text style={[s.statVal, { color: COLORS.ok }]}>${fmt(datos.bb)}</Text>
+                <Text style={[s.statVal, { color: COLORS.ok }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(datos.bb)}</Text>
                 <Text style={s.statLbl}>Ganancias</Text>
               </View>
               <View style={[s.statCard, s.statGold]}>
-                <Text style={[s.statVal, { color: COLORS.gold }]}>${fmt(datos.tk)}</Text>
+                <Text style={[s.statVal, { color: COLORS.gold }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(datos.tk)}</Text>
                 <Text style={s.statLbl}>Ticket prom.</Text>
               </View>
               <View style={s.statCard}>
-                <Text style={s.statVal}>${fmt(datos.prop)}</Text>
+                <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(datos.prop)}</Text>
                 <Text style={s.statLbl}>Propinas</Text>
               </View>
             </View>
@@ -254,12 +231,11 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
           {/* Por forma de pago */}
           {Object.keys(datos.porPago).length > 0 && (
             <View style={s.card}>
-              <Text style={s.cardTitle}>POR FORMA DE PAGO</Text>
+              <Text style={s.cardTitle}>Por forma de pago</Text>
               {Object.entries(datos.porPago).map(([pago, v]) => {
                 // share of the barber's total earnings (the Ingresos card = the sum of these)
                 const pct = datos.bb > 0 ? Math.round(v.gan / datos.bb * 100) : 0;
-                const color = pago === 'efectivo' ? COLORS.ok
-                  : pago === 'debito' ? COLORS.blue : COLORS.gold;
+                const color = colorPago(pago);
                 return (
                   <View key={pago} style={{ marginBottom: 12 }}>
                     <View style={s.rowBetween}>
@@ -283,7 +259,7 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
           {/* Top servicios */}
           {datos.topSvc.length > 0 && (
             <View style={s.card}>
-              <Text style={s.cardTitle}>TOP SERVICIOS</Text>
+              <Text style={s.cardTitle}>Servicios más pedidos</Text>
               {datos.topSvc.map(([nom, v]) => {
                 const pct = datos.n > 0 ? Math.round(v.n / datos.n * 100) : 0;
                 return (
@@ -306,8 +282,8 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
             <View style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 16 }]}>
               <Text style={{ fontSize: 36 }}>⏰</Text>
               <View>
-                <Text style={s.cardTitle}>HORA PICO</Text>
-                <Text style={[s.statVal, { color: COLORS.gold }]}>
+                <Text style={s.cardTitle}>Hora punta</Text>
+                <Text style={[s.statVal, { color: COLORS.gold }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {datos.horaMax[0]}:00 hrs
                 </Text>
                 <Text style={s.statLbl}>{datos.horaMax[1]} servicios en esa hora</Text>
@@ -317,6 +293,8 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
         </>
       ) : null}
 
+      <SelectorTema />
+
       {/* ── CERRAR SESIÓN ───────────────────────────────── */}
       <TouchableOpacity style={s.logoutBtn} onPress={() => Alert.alert(
         'Cerrar sesión',
@@ -324,12 +302,11 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
         [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Salir', style: 'destructive', onPress: () => {
-            console.log('[LOGOUT] button pressed — calling onLogout');
             onLogout();
           }},
         ]
       )}>
-        <Text style={s.logoutTxt}>🚪 Cerrar sesión</Text>
+        <Text style={s.logoutTxt}>Cerrar sesión</Text>
       </TouchableOpacity>
 
       <View style={{ height: 20 }} />
@@ -337,54 +314,51 @@ export default function ConfigScreen({ barbero, onLogout, catalogo }) {
   );
 }
 
-const s = StyleSheet.create({
-  segmentos: { flexDirection: 'row', gap: 8, marginHorizontal: 16, marginTop: 12, marginBottom: 8 },
-  segmento: { flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border2, backgroundColor: COLORS.s1, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+const s = hoja(() => ({
+  segmentos: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  segmento: { flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border2, backgroundColor: COLORS.s1, alignItems: 'center', minHeight: 48, justifyContent: 'center' },
   segmentoOn: { borderColor: COLORS.gold, backgroundColor: COLORS.s3 },
-  segmentoTxt: { color: COLORS.text2, fontSize: 14, fontWeight: '600' },
+  segmentoTxt: { color: COLORS.text2, fontSize: 15, fontWeight: '600' },
   segmentoTxtOn: { color: COLORS.gold2 },
   scroll:   { flex: 1, backgroundColor: COLORS.bg },
   content:  { padding: 18, paddingBottom: 40 },
   center:   { padding: 40, alignItems: 'center' },
 
-  secLbl:   { fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 10, fontFamily: 'Montserrat_500Medium' },
+  secLbl:   { fontSize: 15, color: COLORS.text, marginBottom: 10, fontWeight: '700' },
   chips:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip:     { paddingHorizontal: 14, paddingVertical: 9,
+  chip:     { paddingHorizontal: 16, minHeight: 48, justifyContent: 'center',
     backgroundColor: COLORS.s2, borderRadius: 20,
     borderWidth: 1, borderColor: COLORS.border },
-  chipOn:   { backgroundColor: 'rgba(201,168,76,.15)', borderColor: COLORS.gold },
-  chipTxt:  { fontSize: 13, color: COLORS.text2, fontWeight: '500' },
+  chipOn:   { backgroundColor: tono('gold', 0.15), borderColor: COLORS.gold },
+  chipTxt:  { fontSize: 15, color: COLORS.text2, fontWeight: '500' },
   chipTxtOn:{ color: COLORS.gold, fontWeight: '700' },
 
   card:     { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1,
     borderColor: COLORS.border, padding: 18, marginBottom: 14 },
-  cardTitle:{ fontSize: 11, color: COLORS.text3, letterSpacing: 2.5,
-    textTransform: 'uppercase', marginBottom: 14, fontFamily: 'Montserrat_500Medium' },
+  cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
   grid2:    { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statCard: { flex: 1, minWidth: '45%', backgroundColor: COLORS.s2,
     borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, padding: 14 },
-  statGreen:{ backgroundColor: 'rgba(77,184,122,.07)', borderColor: 'rgba(77,184,122,.2)' },
-  statGold: { backgroundColor: 'rgba(201,168,76,.07)', borderColor: 'rgba(201,168,76,.2)' },
+  statGreen:{ backgroundColor: tono('ok', 0.07), borderColor: tono('ok', 0.2) },
+  statGold: { backgroundColor: tono('gold', 0.07), borderColor: tono('gold', 0.2) },
   // 22pt not 26 — card padding is smaller here (14 vs 16/18 elsewhere), matches proportionally (intentional, not drift)
-  statVal:  { fontSize: 22, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
-  statLbl:  { fontSize: 11, color: COLORS.text3, marginTop: 4,
-    textTransform: 'uppercase', letterSpacing: 1, fontFamily: 'Montserrat_400Regular' },
+  statVal:  { fontSize: 20, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
+  statLbl:  { fontSize: 13, color: COLORS.text3, marginTop: 4, fontFamily: 'Montserrat_400Regular' },
 
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 4 },
-  pagoNom:  { fontSize: 14, color: COLORS.text },
-  pagoVal:  { fontSize: 13, fontWeight: '600' },
-  svcNom:   { fontSize: 14, color: COLORS.text, flex: 1 },
-  svcVal:   { fontSize: 13, color: COLORS.text3 },
+  pagoNom:  { fontSize: 15, color: COLORS.text },
+  pagoVal:  { fontSize: 15, fontWeight: '600' },
+  svcNom:   { fontSize: 15, color: COLORS.text, flex: 1 },
+  svcVal:   { fontSize: 15, color: COLORS.text3 },
 
   barBg:    { height: 6, backgroundColor: COLORS.border, borderRadius: 3, overflow: 'hidden' },
   barFill:  { height: 6, borderRadius: 3 },
-  barPct:   { fontSize: 11, color: COLORS.text3, marginTop: 3 },
+  barPct:   { fontSize: 13, color: COLORS.text3, marginTop: 3 },
 
   logoutBtn:{ marginTop: 24, backgroundColor: COLORS.s2,
     borderWidth: 1, borderColor: COLORS.border2,
     borderRadius: 14, padding: 18, alignItems: 'center' },
-  logoutTxt:{ fontSize: 16, color: COLORS.text2, fontWeight: '500' },
-});
+  logoutTxt:{ fontSize: 17, color: COLORS.text2, fontWeight: '500' },
+}));

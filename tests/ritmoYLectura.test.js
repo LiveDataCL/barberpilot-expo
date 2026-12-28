@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { COLORS } from '../src/constants/index.js';
+import { PALETAS } from '../src/tema/paleta.js';
 import { TEXTOS, FORMA_DTO, esDtoValido, vistaDe, textosDeLaVista } from '../src/services/evaluacion.js';
 
 const DTO = {
@@ -114,7 +114,7 @@ test('tab: each label is one line, accessible as a tab, with no uppercase or wid
   assert.match(app, /accessibilityState=\{\{ selected: active \}\}/);
   const nav = app.slice(app.indexOf('navLabel: {'), app.indexOf('navLabel: {') + 200);
   assert.equal(/textTransform|letterSpacing/.test(nav), false, 'no uppercase, no letter-spacing');
-  assert.match(nav, /fontSize: 12/);
+  assert.match(nav, /fontSize: 13/);
 });
 
 // ── contrast: every text colour against the background it sits on (WCAG 2.x, ratio ≥ 4.5) ──
@@ -123,21 +123,19 @@ const lum = (h) => {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-const NAV_BG = '#0a0806', DISQ_BG = '#3a1414', SYNC_BG = '#3a2f10', DISQ_TXT = '#f5b5b5';
-const PARES = [
-  ['actualizado', COLORS.text2, COLORS.bg], ['sinConexion', COLORS.gold2, SYNC_BG], ['provisional', COLORS.gold2, COLORS.s2],
+const pares = (COLORS) => [
+  ['actualizado', COLORS.text2, COLORS.bg], ['sinConexion', COLORS.oro, COLORS.oroFondo], ['provisional', COLORS.gold2, COLORS.s2],
   ['puntaje', COLORS.gold2, COLORS.bg], ['puntajeMax', COLORS.text2, COLORS.bg], ['tierTxt', COLORS.text, COLORS.s2],
   ['bono', COLORS.text, COLORS.bg], ['bonoNota', COLORS.text2, COLORS.bg], ['metaLocalTxt', COLORS.text, COLORS.bg],
-  ['ritmoTxt', COLORS.text, COLORS.bg], ['ritmoNota', COLORS.text2, COLORS.bg], ['disqTxt', DISQ_TXT, DISQ_BG],
+  ['ritmoTxt', COLORS.text, COLORS.bg], ['ritmoNota', COLORS.text2, COLORS.bg], ['disqTxt', COLORS.red, COLORS.rojoFondo],
   ['proyeccionTxt', COLORS.text, COLORS.s1], ['proyeccionBase', COLORS.text2, COLORS.s1], ['seccion', COLORS.text2, COLORS.s1],
   ['punto', COLORS.text, COLORS.s1], ['detalle', COLORS.text2, COLORS.s1], ['puntoNum', COLORS.text, COLORS.s1],
   ['tend_up', COLORS.ok, COLORS.s1], ['tend_down', COLORS.red, COLORS.s1], ['tend_flat', COLORS.text2, COLORS.s1],
   ['tend_insufficient', COLORS.text3, COLORS.s1], ['mejora', COLORS.text, COLORS.s1], ['avisoTxt', COLORS.text, COLORS.s1],
-  ['tab inactive', COLORS.text3, NAV_BG], ['tab active (gold)', COLORS.gold, NAV_BG], ['tab active (red)', COLORS.red, NAV_BG],
-  ['tab active (purple)', COLORS.purple, NAV_BG],
+  ['tab inactive', COLORS.text3, COLORS.barra], ['tab active', COLORS.gold, COLORS.barra],
 ];
-for (const [nombre, texto, fondo] of PARES) {
-  test('contrast ≥ 4.5:1: ' + nombre, () => {
+for (const [tema, paleta] of Object.entries(PALETAS)) for (const [nombre, texto, fondo] of pares(paleta)) {
+  test('contrast ≥ 4.5:1 (' + tema + '): ' + nombre, () => {
     assert.ok(ratio(texto, fondo) >= 4.5, nombre + ' ' + ratio(texto, fondo).toFixed(2));
   });
 }
@@ -150,7 +148,7 @@ test('font sizes: no text below 12 sp in MiEvaluacion or in the tab bar label', 
   assert.ok(Math.min(...tamMi) >= 12, 'MiEvaluacion smallest ' + Math.min(...tamMi));
   const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
   const etiqueta = app.slice(app.indexOf('navLabel: {'), app.indexOf('navLabel: {') + 200);
-  assert.match(etiqueta, /fontSize: 12/, 'tab bar label is 12 sp');
+  assert.match(etiqueta, /fontSize: 13/, 'tab bar label is 13 sp');
 });
 
 test('font families: MiEvaluacion uses Montserrat (loaded by App.js), not the system default', () => {
