@@ -2,6 +2,7 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { hoja } from '../tema';
+import { BAJO_BARRA } from '../components/BarraAbajo';
 import { COLORS } from '../constants';
 import Opcion from '../components/Opcion';
 import { preguntarSalir } from '../components/BotonSalir';
@@ -16,6 +17,6 @@ export default function ConfigScreen({ onLogout, onPin }) {
 }
 
 const s = hoja(() => ({
-  scroll:  { flex: 1, backgroundColor: COLORS.bg },
-  content: { padding: 18, paddingBottom: 32 },
+  scroll:  { flex: 1 },
+  content: { padding: 18, paddingBottom: 32 + BAJO_BARRA },
 }));

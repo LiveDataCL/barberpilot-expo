@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, TouchableOpacity, Modal, Dimensions,
+  View, ScrollView, TouchableOpacity, Modal, Dimensions,
 } from 'react-native';
 import { Text, hoja, tono } from '../tema';
+import { LUZ } from '../tema/luz';
+import Vidrio from '../components/Vidrio';
+import { Resplandor } from '../components/Ambiente';
 import { COLORS, fechaLocal } from '../constants';
 
 const { width } = Dimensions.get('window');
@@ -132,7 +135,8 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={s.overlay}>
-        <View style={s.box}>
+        <Vidrio hojaAbajo radio={26} cuerpo={1} style={s.box}>
+          <View style={s.luz} pointerEvents="none"><Resplandor color="gold" lado={420} fuerza={LUZ.ambar} style={{ top: -250, left: -110 }} /></View>
 
           {/* Header */}
           <View style={s.hdr}>
@@ -144,6 +148,8 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             </TouchableOpacity>
           </View>
 
+          {/* What does not fit on a small phone, or with large letters, scrolls: closing and applying are always at hand */}
+          <ScrollView style={{ flexShrink: 1, flexGrow: 0 }} showsVerticalScrollIndicator={false}>
           {/* Rango seleccionado */}
           <View style={s.rangoRow}>
             <TouchableOpacity
@@ -230,6 +236,7 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             })}
           </View>
 
+          </ScrollView>
           {/* Botones */}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <TouchableOpacity
@@ -255,16 +262,16 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             </TouchableOpacity>
           </View>
 
-        </View>
+        </Vidrio>
       </View>
     </Modal>
   );
 }
 
 const s = hoja(() => ({
-  overlay: { flex: 1, backgroundColor: COLORS.velo, justifyContent: 'flex-end' },
-  box:     { backgroundColor: COLORS.s1, borderTopLeftRadius: 24,
-    borderTopRightRadius: 24, padding: 20, paddingBottom: 40 },
+  overlay: { flex: 1, backgroundColor: tono('filo', 0.66), justifyContent: 'flex-end' },
+  box:     { maxHeight: '94%', padding: 20, paddingBottom: 40 },
+  luz:     { position: 'absolute', top: 0, left: 0, right: 0, height: 180, overflow: 'hidden', borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   hdr:     { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 16 },
   titulo:  { fontSize: 17, color: COLORS.text, fontWeight: '600' },

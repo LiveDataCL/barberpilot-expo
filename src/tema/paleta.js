@@ -20,6 +20,8 @@ export function tono(color, alfa) {
   const [r, g, b] = rgb(COLORS[color] || color);
   return `rgba(${r},${g},${b},${alfa})`;
 }
+// `a` with some of `b` in it (0 to 1): what a light of color `b` leaves on a surface of color `a`.
+export const mezcla = (a, b, cuanto) => { const x = rgb(COLORS[a] || a), y = rgb(COLORS[b] || b); return aHex(x.map((v, i) => v + (y[i] - v) * cuanto)); };
 const luz = (hex) => {
   const [r, g, b] = rgb(hex).map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;

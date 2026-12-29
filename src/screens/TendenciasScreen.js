@@ -1,3 +1,4 @@
+import { BAJO_BARRA } from '../components/BarraAbajo';
 import React, { useState, useEffect } from 'react';
 import {
   View, ScrollView, RefreshControl, ActivityIndicator, Dimensions,
@@ -234,8 +235,8 @@ export default function TendenciasScreen({ barbero }) {
 }
 
 const s = hoja(() => ({
-  scroll:   { flex:1, backgroundColor:COLORS.bg },
-  content:  { padding:18, paddingBottom:40 },
+  scroll:   { flex:1 },
+  content:  { padding:18, paddingBottom:40 + BAJO_BARRA },
   center:   { flex:1, alignItems:'center', justifyContent:'center', backgroundColor:COLORS.bg },
   titulo:   { fontSize:15, color:COLORS.text, marginBottom:4, fontWeight: '700' },
   sub:      { fontSize:15, color:COLORS.text2, marginBottom:16 },

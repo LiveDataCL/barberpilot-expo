@@ -7,6 +7,9 @@ import { COLORS, Text, TextInput, hoja, tono } from '../tema';
 import { fmt } from '../constants';
 import { piezaServicio, filtrarServicios } from '../piezas';
 import Pieza from './Pieza';
+import Vidrio from './Vidrio';
+import { Resplandor } from './Ambiente';
+import { LUZ } from '../tema/luz';
 
 const CON_BUSCADOR = 12;   // from this many on, typing a few letters is faster than scrolling
 
@@ -40,7 +43,9 @@ export default function ListaServicios({ servicios, elegido, onElegir, personali
         <Modal visible transparent animationType="slide" onRequestClose={cerrar}>
           <View style={s.velo}>
             <TouchableOpacity style={{ flex: 1, minHeight: 48 }} onPress={cerrar} accessibilityRole="button" accessibilityLabel="Cerrar la lista" />
-            <View style={s.hoja}>
+            <Vidrio hojaAbajo radio={26} cuerpo={0.955} style={s.hoja}>
+              <View style={s.luz} pointerEvents="none"><Resplandor color="gold" lado={420} fuerza={LUZ.ambar} style={{ top: -250, left: -110 }} /></View>
+              <View style={s.asa} />
               <View style={s.cabeza}>
                 <Text style={s.titulo}>Elige un servicio</Text>
                 <TouchableOpacity style={s.cerrar} onPress={cerrar} accessibilityRole="button" accessibilityLabel="Cerrar">
@@ -50,7 +55,7 @@ export default function ListaServicios({ servicios, elegido, onElegir, personali
               {todos.length >= CON_BUSCADOR && (
                 <TextInput style={s.busca} value={busca} onChangeText={setBusca} placeholder="Buscar" placeholderTextColor={COLORS.text3} accessibilityLabel="Buscar un servicio" />
               )}
-              <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
+              <ScrollView style={s.panel} keyboardShouldPersistTaps="handled">
                 {lista.map((x) => {
                   const on = !!elegido && elegido.id === x.id;
                   return (
@@ -65,7 +70,7 @@ export default function ListaServicios({ servicios, elegido, onElegir, personali
                 })}
                 {lista.length === 0 && <Text style={s.nada}>Ningún servicio se llama así.</Text>}
               </ScrollView>
-            </View>
+            </Vidrio>
           </View>
         </Modal>
       )}
@@ -79,8 +84,11 @@ const s = hoja(() => ({
   vacio:      { flex: 1, fontSize: 17, color: COLORS.text2 },
   precioCampo:{ fontSize: 15, color: COLORS.text2, marginTop: 1 },
 
-  velo:       { flex: 1, backgroundColor: COLORS.velo },
-  hoja:       { maxHeight: '86%', backgroundColor: COLORS.s1, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  velo:       { flex: 1, backgroundColor: tono('filo', 0.66) },
+  hoja:       { maxHeight: '86%' },
+  luz:        { position: 'absolute', top: 0, left: 0, right: 0, height: 180, overflow: 'hidden', borderTopLeftRadius: 26, borderTopRightRadius: 26 },
+  asa:        { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: 8, backgroundColor: tono('text', 0.35) },
+  panel:      { flexShrink: 1, marginHorizontal: 10, marginBottom: 32, borderRadius: 16, backgroundColor: COLORS.s1, borderWidth: 1, borderColor: COLORS.border },   // the list itself: solid
   cabeza:     { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, paddingTop: 8, paddingBottom: 4 },
   titulo:     { flex: 1, fontSize: 20, color: COLORS.text, fontWeight: '700' },
   cerrar:     { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },

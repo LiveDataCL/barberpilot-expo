@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '../constants';
 import { COLORS, Text, TextInput, hoja } from '../tema';
+import { BAJO_BARRA } from './BarraAbajo';
 import Boton from './Boton';
 import { faltaDelPin, mensajePin } from '../services/pin';
 
@@ -43,7 +44,7 @@ export default function CambiarPin() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {campo('actual', 'Tu PIN de ahora')}
       {campo('nuevo', 'PIN nuevo, de 4 números')}
       {campo('repetido', 'Repite el PIN nuevo')}
@@ -55,7 +56,7 @@ export default function CambiarPin() {
 }
 
 const s = hoja(() => ({
-  content:  { padding: 18, paddingBottom: 32 },
+  content:  { padding: 18, paddingBottom: 32 + BAJO_BARRA },
   etiqueta: { fontSize: 15, color: COLORS.text, fontWeight: '700', marginBottom: 6 },
   input:    { minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border2, backgroundColor: COLORS.s1, color: COLORS.text, fontSize: 20, paddingHorizontal: 14 },
   msg:      { fontSize: 15, fontWeight: '700', marginBottom: 12 },

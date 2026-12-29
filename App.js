@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { View, Image, Platform, ActivityIndicator, AppState } from 'react-native';
-import { Text, hoja, tono, legible } from './src/tema';
+import { Text, hoja, tono, legible, mezcla } from './src/tema';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts,
   Montserrat_400Regular,
@@ -27,7 +27,8 @@ import AdminScreen       from './src/screens/AdminScreen';
 import SocioScreen       from './src/screens/SocioScreen';
 import TendenciasScreen  from './src/screens/TendenciasScreen';
 import ColaScreen        from './src/screens/ColaScreen';
-import BarraAbajo        from './src/components/BarraAbajo';
+import Ambiente from './src/components/Ambiente';
+import BarraAbajo, { lugarDe } from './src/components/BarraAbajo';
 import BotonSalir        from './src/components/BotonSalir';
 import CambiarPin        from './src/components/CambiarPin';
 import LimiteEvaluacion  from './src/components/LimiteEvaluacion';
@@ -389,9 +390,10 @@ export default function App() {
       <GestureHandlerRootView style={{ flex: 1 }}>
         <StatusBar style="light" />
         <SafeAreaProvider>
-          <SafeAreaView style={s.safe} edges={['top']}>
-            <View style={s.header}>
-              <View style={[s.avatarSm, { backgroundColor: tono(legible(usuario.color), 0.14) }]}>
+          <SafeAreaView style={s.safeLuz} edges={['top']}>
+            <Ambiente lugar={lugarDe(nav.tabs, pestanaDe(nav, pantalla))} />
+            <View style={s.headerLuz}>
+              <View style={[s.avatarSm, { backgroundColor: mezcla('s1', legible(usuario.color), 0.14) }]}>
                 <Text style={[s.avatarLetra, { color: legible(usuario.color), fontSize: 17 }]}>⚡</Text>
               </View>
               <View style={{ flex: 1 }}>
@@ -450,9 +452,10 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="light" />
       <SafeAreaProvider>
-        <SafeAreaView style={s.safe} edges={['top']}>
-          <View style={s.header}>
-            <View style={[s.avatarSm, { backgroundColor: tono(legible(usuario.color), 0.14) }]}>
+        <SafeAreaView style={s.safeLuz} edges={['top']}>
+            <Ambiente lugar={lugarDe(tabs, pestanaDe(nav, pantalla))} />
+          <View style={s.headerLuz}>
+            <View style={[s.avatarSm, { backgroundColor: mezcla('s1', legible(usuario.color), 0.14) }]}>
               {avatarImage
                 ? <Image source={{ uri: avatarImage }} style={s.avatarImg} />
                 : <Text style={[s.avatarLetra, { color: legible(usuario.color) }]}>
@@ -493,6 +496,8 @@ export default function App() {
 
 const s = hoja(() => ({
   safe:     { flex: 1, backgroundColor: COLORS.barra },   // the strip under the clock belongs to the header
+  safeLuz:  { flex: 1, backgroundColor: COLORS.bg },
+  headerLuz:{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: tono('text', 0.1) },   // no box: the light falls on it
   header:   { flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: COLORS.barra, borderBottomWidth: 1,
     borderBottomColor: COLORS.border, paddingHorizontal: 18, paddingVertical: 12 },

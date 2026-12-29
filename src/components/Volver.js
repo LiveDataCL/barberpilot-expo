@@ -14,6 +14,6 @@ export default function Volver({ titulo, onVolver }) {
 }
 
 const s = hoja(() => ({
-  fila:   { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 52, paddingHorizontal: 10, backgroundColor: COLORS.s1, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  fila:   { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 52, paddingHorizontal: 10 },
   titulo: { flex: 1, fontSize: 17, color: COLORS.text, fontWeight: '700' },
 }));

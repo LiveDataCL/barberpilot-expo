@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { Text, hoja } from '../tema';
+import { BAJO_BARRA } from './BarraAbajo';
 import { COLORS } from '../constants';
 import { fetchAutenticado } from '../services/api';
 
@@ -33,7 +34,7 @@ export default function Huellas() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }} contentContainerStyle={s.content}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content}>
       <Text style={s.explica}>Estos equipos entran como administrador con la huella, sin escribir el PIN.</Text>
       {err && (
         <TouchableOpacity onPress={cargar} style={s.tarjeta} accessibilityRole="button">
@@ -59,7 +60,7 @@ export default function Huellas() {
 }
 
 const s = hoja(() => ({
-  content:  { padding: 18, paddingBottom: 32 },
+  content:  { padding: 18, paddingBottom: 32 + BAJO_BARRA },
   explica:  { fontSize: 15, color: COLORS.text2, marginBottom: 14 },
   tarjeta:  { backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 12 },
   nombre:   { fontSize: 17, color: COLORS.text, fontWeight: '700' },

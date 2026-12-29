@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { Text, hoja } from '../tema';
+import { BAJO_BARRA } from './BarraAbajo';
 import { COLORS } from '../constants';
 import { fetchAutenticado } from '../services/api';
 import { TEXTOS, resolverEstado, vistaDe, mesDe } from '../services/evaluacion';
@@ -160,9 +161,9 @@ export default function MiEvaluacion({ barbero }) {
 }
 
 const s = hoja(() => ({
-  scroll: { flex: 1, backgroundColor: COLORS.bg },
-  contenido: { padding: 16, paddingBottom: 32 },
-  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
+  scroll: { flex: 1 },
+  contenido: { padding: 16, paddingBottom: 32 + BAJO_BARRA },
+  centro: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   actualizado: { fontSize: 15, fontFamily: REG, color: COLORS.text2, marginBottom: 8 },
   sinConexion: { backgroundColor: COLORS.oroFondo, borderColor: COLORS.oroBorde, borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 },
   sinConexionTxt: { color: COLORS.oro, fontSize: 15, fontFamily: BOLD },
