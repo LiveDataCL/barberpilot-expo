@@ -30,7 +30,7 @@ const DATOS = (cortes) => ({ ok: true, local: 'Local de prueba', fecha: '2026-12
 function telefono({ os = 'android', widget = true, avisos = true, puesto = true, guardado = { bp_widget_token: 'wgt_a', bp_auth_token: 'sesion' } } = {}) {
   const t = { store: { ...guardado }, dibujos: [], pedidos: [], tareas: {}, registradas: [], cargadas: [], cortes: 1, red: true, reloj: [], servidor: null };
   const fetchFalso = async (url, o = {}) => {
-    t.pedidos.push({ ruta: url.replace('https://api.prueba', ''), metodo: o.method || 'GET', auth: (o.headers || {}).Authorization, body: o.body });
+    t.pedidos.push({ ruta: url.replace('https://api.prueba', ''), metodo: o.method || 'GET', auth: (o.headers || {}).Authorization, body: o.body, ...((o.headers || {})['User-Agent'] ? { ua: o.headers['User-Agent'] } : {}) });
     if (!t.red) throw new Error('sin red');
     if (t.servidor) return t.servidor(url, o);
     return { ok: true, status: 200, json: async () => (url.endsWith('/widget/hoy') ? DATOS(t.cortes) : { ok: true }) };
@@ -57,7 +57,7 @@ function telefono({ os = 'android', widget = true, avisos = true, puesto = true,
     './ritmo': { crearRitmo: (o) => crearRitmo({ ...o, programar }) },
   }, {
     fetch: (...a) => fetchFalso(...a).then((r) => (t.fondo ? new Promise(() => {}) : r)),   // React Native's: in the background the request goes out and its answer never comes
-    require: (m) => { if (m === 'expo/fetch') return { fetch: fetchFalso }; t.cargadas.push(m); if (m === 'react-native-android-widget' && widget) return lib; if (m === 'expo-task-manager' && avisos) return tm; throw new Error('sin parte nativa: ' + m); },
+    require: (m) => { if (m === 'expo/fetch') { if (t.sinExpoFetch) throw new Error('sin expo/fetch'); return { fetch: (...a) => { const r = fetchFalso(...a); return t.colgar ? new Promise(() => {}) : r; } }; } t.cargadas.push(m); if (m === 'react-native-android-widget' && widget) return lib; if (m === 'expo-task-manager' && avisos) return tm; throw new Error('sin parte nativa: ' + m); },
   });
   t.lecturas = () => t.pedidos.filter((p) => p.ruta === '/api/v2/widget/hoy').length;
   t.vence = async () => { for (const x of t.reloj.splice(0)) x.fn(); for (let i = 0; i < 20; i++) await paso(); };
@@ -100,6 +100,23 @@ test('in the background React Native stops its timers and its fetch never answer
   abiertas[0](); for (let i = 0; i < 5; i++) await paso();
   assert.equal(n, 2, 'the old one, answered late, starts nothing'); r.ya(); assert.equal(n, 2, 'and does not free the new one');
   abiertas[1](); for (let i = 0; i < 5; i++) await paso(); assert.equal(n, 3); abiertas[2](); await segunda;
+});
+
+test('the arrow: a tap reads and draws even with an old read stuck, in the background, and in a build without Expo\'s fetch', async () => {
+  const tocar = async (t) => { const v = []; await t.manejador({ widgetInfo: { widgetId: 7 }, widgetAction: 'WIDGET_CLICK', clickAction: 'ACTUALIZAR', renderWidget: (x) => v.push(x) }); return v; };
+  const t = telefono({ guardado: { bp_widget_token: 'wgt_a', bp_widget_ultimo: JSON.stringify(DATOS(1)) } }); t.w.registrarWidget(); t.fondo = true;
+  t.colgar = true; t.w.alSalirDeLaApp(); for (let i = 0; i < 20; i++) await paso();   // leaving the App left a read open for ever
+  assert.equal(t.lecturas(), 1); assert.equal(t.dibujos.length, 0);
+  t.colgar = false; t.cortes = 8;
+  const v = await tocar(t);
+  assert.deepEqual(v.map((x) => [x.cortes, x.momento]), [['1', 'Actualizando…'], ['8', 'Hoy 14:32']]);
+  assert.deepEqual(t.pedidos.map((p) => p.ua), ['okhttp widget/salir 0-0', 'okhttp widget/toque 1-0'], 'the log tells who asked, and that the first one was never drawn');
+  assert.ok(!t.pedidos.some((p) => /sesion|wgt_/.test(p.ua)));
+  t.cortes = 9; assert.equal((await tocar(t)).at(-1).cortes, '9', 'and again');
+  const s = telefono(); s.sinExpoFetch = true; s.w.registrarWidget(); s.cortes = 3;
+  assert.equal((await tocar(s)).at(-1).cortes, '3');
+  const viejo = telefono({ avisos: false }); viejo.w.registrarWidget(); viejo.fondo = true; viejo.cortes = 6;   // the APK of Dec 28 with this same update
+  assert.equal((await tocar(viejo)).at(-1).cortes, '6'); await viejo.w.alSalirDeLaApp(); assert.equal(viejo.dibujos.at(-1).cortes, '6');
 });
 
 test('several notices at once end in the newest figures, with no pile of requests', async () => {

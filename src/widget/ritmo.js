@@ -22,12 +22,12 @@ export const esAvisoSilencioso = (contenido) => {
 export function crearRitmo({ leer, ahora = Date.now, programar = setTimeout }) {
   let ultima = -Infinity, enCurso = null, otra = false, timer = null, turno = null;
 
-  function ya() {
+  function ya(quien = 'app') {
     if (enCurso && ahora() - ultima < COLGADA_MS) { otra = true; return enCurso; }
     const esta = turno = {};
     enCurso = (async () => {
       try {
-        do { otra = false; ultima = ahora(); await leer(); } while (otra && turno === esta);
+        do { otra = false; ultima = ahora(); await leer(quien); } while (otra && turno === esta);
       } catch (e) { console.log('[WIDGET]', e.message); } finally { if (turno === esta) enCurso = null; }
     })();
     return enCurso;
@@ -35,7 +35,7 @@ export function crearRitmo({ leer, ahora = Date.now, programar = setTimeout }) {
   return {
     ya,
     entrar: () => (ahora() - ultima < ENTRE_ENTRADAS_MS ? Promise.resolve() : ya()),
-    salir:  () => (ahora() - ultima < ENTRE_SALIDAS_MS && !timer ? Promise.resolve() : ya()),
+    salir:  () => (ahora() - ultima < ENTRE_SALIDAS_MS && !timer ? Promise.resolve() : ya('salir')),
     cambio() { if (!timer) timer = programar(() => { timer = null; ya(); }, ESPERA_CAMBIO_MS); },
   };
 }

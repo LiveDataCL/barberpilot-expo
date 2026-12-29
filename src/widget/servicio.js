@@ -63,12 +63,13 @@ export function crearServicioWidget({ store, fetch, fetchConSesion, apiUrl }) {
       return { estado: 'ok', datos: await ultimo() };
     },
 
-    async obtener() {
+    // quien: what asked for it, as the User-Agent. It carries nothing of the person or the shop; it tells a tap from a notice in the server's log.
+    async obtener(quien) {
       const token = await leer(TOKEN_KEY);
       if (!token) return { estado: 'sin_activar', datos: null };
       try {
         const { status, j } = await conTimeout(async (signal) => {
-          const r = await fetch(apiUrl + '/api/v2/widget/hoy', { headers: { Authorization: 'Bearer ' + token }, signal });
+          const r = await fetch(apiUrl + '/api/v2/widget/hoy', { headers: { Authorization: 'Bearer ' + token, ...(quien ? { 'User-Agent': quien } : {}) }, signal });
           return { status: r.status, j: await r.json() };
         });
         if (status === 401) {   // removed from Administración, or expired: nothing of the shop stays on the phone

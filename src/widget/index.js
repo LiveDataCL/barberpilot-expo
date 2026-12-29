@@ -43,6 +43,10 @@ function gestorTareas() {
 }
 export const hayAvisos = () => gestorTareas() !== null;
 
+// Reads and drawings since the App started: a drawing that never happens shows in the next read ("okhttp widget/aviso 3-2").
+let leidas = 0, dibujadas = 0;
+const firma = (quien) => `okhttp widget/${quien} ${leidas++}-${dibujadas}`;
+
 const dibujar = (lib, r, info, actualizando) => dibujarWidget(lib, armarVista({ ...r, hoy: hoy(), actualizando }), info);
 
 // Called once, when the bundle loads: Android runs it in the background (on a tap, when added or resized, and every 30 minutes or later:
@@ -51,7 +55,7 @@ export function registrarWidget() {
   const lib = libreria();
   if (!lib) return;
   const tareas = gestorTareas();
-  if (tareas) tareas.defineTask(TAREA_AVISO, async () => { await ritmo.ya(); });   // any notice: a new client is a change too
+  if (tareas) tareas.defineTask(TAREA_AVISO, async () => { await ritmo.ya('aviso'); });   // any notice: a new client is a change too
   onCambioLocal(() => ritmo.cambio());
   lib.registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, clickAction, renderWidget }) => {
     if (widgetAction === 'WIDGET_DELETED') return;
@@ -59,17 +63,20 @@ export function registrarWidget() {
     const antes = await servicioWidget.guardado();
     if (widgetAction === 'WIDGET_RESIZED' && antes.datos) { renderWidget(dibujar(lib, antes, widgetInfo, false)); return; }
     if (widgetAction === 'WIDGET_CLICK') renderWidget(dibujar(lib, antes, widgetInfo, true));
-    renderWidget(dibujar(lib, await servicioWidget.obtener(), widgetInfo, false));
+    // A tap reads on its own: it never waits for a read that a notice or leaving the App left halfway.
+    renderWidget(dibujar(lib, await servicioWidget.obtener(firma(widgetAction === 'WIDGET_CLICK' ? 'toque' : 'sistema')), widgetInfo, false));
+    dibujadas++;
   });
 }
 
 // Redraws the widgets on the home screen with fresh data. Never throws: the App goes on whatever happens here.
-const ritmo = crearRitmo({ leer: async () => {
+const ritmo = crearRitmo({ leer: async (quien) => {
   const lib = libreria();
   if (!lib || !(await lib.getWidgetInfo(NOMBRE_WIDGET)).length) return;
-  const r = await servicioWidget.obtener();
+  const r = await servicioWidget.obtener(firma(quien));
   await lib.requestWidgetUpdate({ widgetName: NOMBRE_WIDGET, renderWidget: (info) => dibujar(lib, r, info, false) });
   await lib.getWidgetInfo(NOMBRE_WIDGET);   // same native queue as the drawing: when this answers, it is drawn. Only then may Android stop the App again.
+  dibujadas++;
 } });
 export const actualizarWidget = ({ forzar = false } = {}) => (forzar ? ritmo.ya() : ritmo.entrar());
 export const alSalirDeLaApp = () => ritmo.salir();
