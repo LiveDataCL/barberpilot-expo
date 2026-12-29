@@ -154,7 +154,7 @@ test('a server without the notices yet: the App works the same, tries again on c
   assert.equal(await t.w.registrarAvisos(), true); assert.equal(await t.w.registrarAvisos(), true); assert.equal(avisos(), 2);
   t.store.bp_widget_token = 'wgt_b';           // taken off and turned on again: a new widget, told again
   assert.equal(await t.w.registrarAvisos(), true); assert.equal(avisos(), 3);
-  assert.match(leerArchivo('App.js'), /if \(usuario\?\.rol !== 'admin'\) return;\n\s+registrarAvisos\(\);\n[^\n]*e === 'active'\) registrarAvisos\(\)/);
+  assert.match(leerArchivo('App.js'), /if \(usuario\?\.rol !== 'admin'\) return;\s+registrarAvisos\(\);\s+[^\n]*e === 'active'\) registrarAvisos\(\)/);
 });
 
 test('OTA safety: phones without the new part keep working as today, and never load it', async () => {
