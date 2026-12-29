@@ -3,7 +3,7 @@ import { View, TouchableOpacity, Alert } from 'react-native';
 import * as Device from 'expo-device';
 import { COLORS } from '../constants';
 import { Text, hoja } from '../tema';
-import { servicioWidget, hayWidget, actualizarWidget, ponerEnInicio } from '../widget';
+import { servicioWidget, hayWidget, hayAvisos, registrarAvisos, actualizarWidget, ponerEnInicio } from '../widget';
 
 // Admin → Resumen: turns the home screen widget on for THIS phone, places it and takes it away. Hidden where the App has no widget.
 export default function TarjetaWidget() {
@@ -24,6 +24,7 @@ export default function TarjetaWidget() {
     setOcupado(false);
     if (!r.ok) { Alert.alert('No se activó el widget', r.mensaje); return; }
     setActivo(true);
+    registrarAvisos();
     await actualizarWidget({ forzar: true });
     await poner();
   };
@@ -42,7 +43,9 @@ export default function TarjetaWidget() {
       <Text style={s.titulo}>Widget en tu pantalla de inicio</Text>
       <Text style={s.texto}>
         {activo
-          ? 'Activo en este teléfono. Se actualiza solo cada 30 minutos, y al momento cuando tocas la flecha.'
+          ? hayAvisos()
+            ? 'Activo en este teléfono. Se actualiza solo cuando hay un cobro, un cliente nuevo o un cambio de silla. Con la pantalla apagada puede esperar a que la enciendas.'
+            : 'Activo en este teléfono. Se actualiza cuando entras y sales de la app, y al momento cuando tocas la flecha.'
           : 'Muestra los cortes de hoy, lo facturado y el estado de cada barbero. Cualquiera que vea tu pantalla verá la facturación: actívalo solo en tu teléfono.'}
       </Text>
       <View style={s.fila}>

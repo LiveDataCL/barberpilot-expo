@@ -17,7 +17,10 @@ export function crearServicioWidget({ store, fetch, fetchConSesion, apiUrl }) {
     try { return JSON.parse(await leer(CACHE_KEY)); } catch { return null; }
   }
 
+  let conAviso = null;   // the widget token whose notices the server accepted since the App started
+
   return {
+    async avisoRegistrado() { return conAviso !== null && conAviso === await leer(TOKEN_KEY); },
     async activo() { return !!(await leer(TOKEN_KEY)); },
 
     // Admin session needed. Returns { ok } or { ok: false, mensaje } ready to show.
@@ -35,6 +38,17 @@ export function crearServicioWidget({ store, fetch, fetchConSesion, apiUrl }) {
       return { ok: true };
     },
 
+    // Where the server can wake this phone up. The admin's session proves who asks; the widget's own token, which phone it is.
+    async registrarAviso(pushToken) {
+      const token = await leer(TOKEN_KEY);
+      if (!token || !pushToken) return false;
+      const r = await conTimeout((signal) => fetchConSesion('/api/v2/widget/aviso', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ widget_token: token, push_token: pushToken }), signal,
+      }));
+      if (r.ok) conAviso = token;
+      return r.ok;
+    },
+
     // The phone forgets everything even with no network; the server's copy then dies unused in 30 days, or from Administración.
     async quitar() {
       const token = await leer(TOKEN_KEY);
@@ -49,12 +63,13 @@ export function crearServicioWidget({ store, fetch, fetchConSesion, apiUrl }) {
       return { estado: 'ok', datos: await ultimo() };
     },
 
-    async obtener() {
+    // quien: what asked for it, as the User-Agent. It carries nothing of the person or the shop; it tells a tap from a notice in the server's log.
+    async obtener(quien) {
       const token = await leer(TOKEN_KEY);
       if (!token) return { estado: 'sin_activar', datos: null };
       try {
         const { status, j } = await conTimeout(async (signal) => {
-          const r = await fetch(apiUrl + '/api/v2/widget/hoy', { headers: { Authorization: 'Bearer ' + token }, signal });
+          const r = await fetch(apiUrl + '/api/v2/widget/hoy', { headers: { Authorization: 'Bearer ' + token, ...(quien ? { 'User-Agent': quien } : {}) }, signal });
           return { status: r.status, j: await r.json() };
         });
         if (status === 401) {   // removed from Administración, or expired: nothing of the shop stays on the phone

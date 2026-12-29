@@ -16,7 +16,8 @@ import { borrarCache } from './src/services/evaluacionCache';
 import Constants from 'expo-constants';
 import { API_URL, IS_STAGING, COLORS } from './src/constants';
 import { loadCachedBarberos } from './src/hooks/useBarberos';
-import { registrarWidget, actualizarWidget } from './src/widget';
+import { registrarWidget, actualizarWidget, alSalirDeLaApp, registrarAvisos } from './src/widget';
+import { esAvisoSilencioso } from './src/widget/ritmo';
 import LoginScreen       from './src/screens/LoginScreen';
 import { onSesionExpirada, fetchAutenticado } from './src/services/api';
 import SetupPinScreen    from './src/screens/SetupPinScreen';
@@ -50,11 +51,10 @@ function mapServiciosDesdeServidor(servicios) {
 const CATALOGO_CACHE_KEY = 'bp_catalogo_cache_v1';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge:  false,
-  }),
+  handleNotification: async (n) => {
+    const ver = !esAvisoSilencioso(n.request.content);   // the widget's notice only makes it read again: nothing to show
+    return { shouldShowAlert: ver, shouldPlaySound: ver, shouldSetBadge: false };
+  },
 });
 
 // Home screen widget (Android, admin's phone): the background handler must exist as soon as the bundle loads.
@@ -209,10 +209,19 @@ export default function App() {
     })();
   }, []);
 
-  // Home screen widget: fresh data each time the App comes to the front (does nothing where there is no widget).
+  // The widget's notices: the server learns where to wake this phone up. Tried again each time the App comes to the front until the
+  // server accepts it (no network, or a server without this yet), then not again until the App restarts.
+  useEffect(() => {
+    if (usuario?.rol !== 'admin') return;
+    registrarAvisos();
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') registrarAvisos(); });
+    return () => sub.remove();
+  }, [usuario?.rol]);
+
+  // Home screen widget: fresh data each time the App comes to the front or goes to the back (does nothing where there is no widget).
   useEffect(() => {
     actualizarWidget();
-    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') actualizarWidget(); });
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') actualizarWidget(); else if (e === 'background') alSalirDeLaApp(); });
     return () => sub.remove();
   }, []);
 
