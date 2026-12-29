@@ -209,6 +209,15 @@ export default function App() {
     })();
   }, []);
 
+  // The widget's notices: the server learns where to wake this phone up. Tried again each time the App comes to the front until the
+  // server accepts it (no network, or a server without this yet), then not again until the App restarts.
+  useEffect(() => {
+    if (usuario?.rol !== 'admin') return;
+    registrarAvisos();
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') registrarAvisos(); });
+    return () => sub.remove();
+  }, [usuario?.rol]);
+
   // Home screen widget: fresh data each time the App comes to the front or goes to the back (does nothing where there is no widget).
   useEffect(() => {
     actualizarWidget();
@@ -230,7 +239,6 @@ export default function App() {
   useEffect(() => {
     if (!usuario?.bid) return;
     if (usuario.rol === 'barbero' || usuario.rol === 'admin') registrarPushToken(usuario.bid);
-    if (usuario.rol === 'admin') registrarAvisos();   // only where the widget is active on this phone
     // The photo is set by the administrator in the panel. Without one, a drawing chosen on this phone before Dec 29 2026 still shows.
     fetch(API_URL + '/barbero/' + usuario.bid + '/avatar')
       .then(r => r.json())

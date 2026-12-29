@@ -69,6 +69,7 @@ export const alSalirDeLaApp = () => ritmo.salir();
 export async function registrarAvisos() {
   try {
     if (!hayAvisos() || !(await servicioWidget.activo())) return false;
+    if (await servicioWidget.avisoRegistrado()) return true;
     await Notifications.registerTaskAsync(TAREA_AVISO);
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId: Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId });
     return await servicioWidget.registrarAviso(data);

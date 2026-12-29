@@ -140,6 +140,23 @@ test('where to wake the phone up: sent with the admin session and the widget tok
   const caido = telefono(); caido.red = false; assert.equal(await caido.w.registrarAvisos(), false);
 });
 
+test('a server without the notices yet: the App works the same, tries again on coming back, and stops once accepted', async () => {
+  const t = telefono(); t.w.registrarWidget();
+  const viejo = async (url) => (url.endsWith('/widget/aviso') ? { ok: false, status: 404, json: async () => { throw new Error('html'); } }
+    : { ok: true, status: 200, json: async () => (url.endsWith('/widget/hoy') ? DATOS(t.cortes) : { ok: true }) });
+  let expirada = 0; t.api.onSesionExpirada(() => expirada++);
+  t.servidor = viejo;
+  assert.equal(await t.w.registrarAvisos(), false); assert.equal(expirada, 0, 'the session is untouched');
+  assert.equal((await t.api.fetchAutenticado('/registros', { method: 'POST' })).ok, true); t.cortes = 3; await t.vence();
+  assert.equal(t.dibujos.at(-1).cortes, '3', 'its own changes refresh the widget with the old server too');
+  t.servidor = null;
+  const avisos = () => t.pedidos.filter((p) => p.ruta === '/api/v2/widget/aviso').length;
+  assert.equal(await t.w.registrarAvisos(), true); assert.equal(await t.w.registrarAvisos(), true); assert.equal(avisos(), 2);
+  t.store.bp_widget_token = 'wgt_b';           // taken off and turned on again: a new widget, told again
+  assert.equal(await t.w.registrarAvisos(), true); assert.equal(avisos(), 3);
+  assert.match(leerArchivo('App.js'), /if \(usuario\?\.rol !== 'admin'\) return;\n\s+registrarAvisos\(\);\n[^\n]*e === 'active'\) registrarAvisos\(\)/);
+});
+
 test('OTA safety: phones without the new part keep working as today, and never load it', async () => {
   const viejo = telefono({ avisos: false });    // the APK of Dec 28
   viejo.w.registrarWidget();

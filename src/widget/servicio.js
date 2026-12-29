@@ -17,7 +17,10 @@ export function crearServicioWidget({ store, fetch, fetchConSesion, apiUrl }) {
     try { return JSON.parse(await leer(CACHE_KEY)); } catch { return null; }
   }
 
+  let conAviso = null;   // the widget token whose notices the server accepted since the App started
+
   return {
+    async avisoRegistrado() { return conAviso !== null && conAviso === await leer(TOKEN_KEY); },
     async activo() { return !!(await leer(TOKEN_KEY)); },
 
     // Admin session needed. Returns { ok } or { ok: false, mensaje } ready to show.
@@ -42,6 +45,7 @@ export function crearServicioWidget({ store, fetch, fetchConSesion, apiUrl }) {
       const r = await conTimeout((signal) => fetchConSesion('/api/v2/widget/aviso', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ widget_token: token, push_token: pushToken }), signal,
       }));
+      if (r.ok) conAviso = token;
       return r.ok;
     },
 
