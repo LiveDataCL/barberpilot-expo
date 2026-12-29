@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { View, Image, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, AppState } from 'react-native';
-import { Text, hoja, tono, legible, temaActual, alCambiarTema } from './src/tema';
+import { View, Image, Platform, ActivityIndicator, AppState } from 'react-native';
+import { Text, hoja, tono, legible } from './src/tema';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts,
   Montserrat_400Regular,
@@ -26,7 +26,6 @@ import ConfigScreen      from './src/screens/ConfigScreen';
 import AdminScreen       from './src/screens/AdminScreen';
 import SocioScreen       from './src/screens/SocioScreen';
 import TendenciasScreen  from './src/screens/TendenciasScreen';
-import AvatarScreen      from './src/screens/AvatarScreen';
 import ColaScreen        from './src/screens/ColaScreen';
 import BarraAbajo        from './src/components/BarraAbajo';
 import BotonSalir        from './src/components/BotonSalir';
@@ -143,7 +142,6 @@ export default function App() {
   const [setupPin,     setSetupPin]     = useState(null); // { perfil, loginPin } when pin_set=false
   const [authReady,    setAuthReady]    = useState(false);
   const [destino,      setDestino]      = useState(null);   // the screen asked for; null = the first tab of the role
-  const [showAvatar,   setShowAvatar]   = useState(false);
   // Catálogo de servicios + meta desde GET /config/negocio. cargando=true
   // hasta que el PRIMER intento de fetch desde el lanzamiento de la app se
   // resuelve (éxito o fracaso) — RegistrarScreen/PaymentSheet/AdminScreen
@@ -154,10 +152,6 @@ export default function App() {
     servicios: null, meta: null, calendario: null,
     cargando: true, cargado: false, error: false, actualizadoEn: null,
   });
-  // The theme is the key of the screens: changing it draws them again with the other palette (App keeps the session and the open tab).
-  const [tema, setTema] = useState(temaActual());
-  useEffect(() => alCambiarTema((t) => { setTema(t); actualizarWidget({ forzar: true }); }), []);   // the widget follows the App's colors
-  const estiloBarra = tema === 'oscura' ? 'light' : 'dark';
   const [avatarEmoji,  setAvatarEmoji]  = useState(null);
   const [avatarImage,  setAvatarImage]  = useState(null);
 
@@ -226,7 +220,7 @@ export default function App() {
     const sub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data;
       // admin: the Agenda tab; a barber has no such tab and lands on his first one, which has today's appointments
-      if (data?.screen === 'Agenda') { setShowAvatar(false); setDestino('agenda'); }
+      if (data?.screen === 'Agenda') setDestino('agenda');
     });
     return () => sub.remove();
   }, []);
@@ -235,7 +229,7 @@ export default function App() {
   useEffect(() => {
     if (!usuario?.bid) return;
     if (usuario.rol === 'barbero' || usuario.rol === 'admin') registrarPushToken(usuario.bid);
-    // Cargar avatar del servidor; fallback a SecureStore si sin red
+    // The photo is set by the administrator in the panel. Without one, a drawing chosen on this phone before Dec 29 2026 still shows.
     fetch(API_URL + '/barbero/' + usuario.bid + '/avatar')
       .then(r => r.json())
       .then(json => {
@@ -344,7 +338,6 @@ export default function App() {
     setUsuario(null);
     setSetupPin(null);
     setDestino(null);
-    setShowAvatar(false);
     setAvatarImage(null);
     setAvatarEmoji(null);
   };
@@ -353,7 +346,6 @@ export default function App() {
   const nav = rolNav && mapa(rolNav);
   const pantalla = nav && pantallaDe(nav, destino);
   const volver = () => {
-    if (showAvatar) { setShowAvatar(false); return true; }
     const a = nav && !setupPin ? atras(nav, pantalla) : null;
     if (a) setDestino(a);
     return !!a;
@@ -372,7 +364,7 @@ export default function App() {
   if (setupPin) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style={estiloBarra} />
+        <StatusBar style="light" />
         <SetupPinScreen
           perfil={setupPin.perfil}
           loginPin={setupPin.loginPin}
@@ -385,7 +377,7 @@ export default function App() {
   if (!usuario) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style={estiloBarra} />
+        <StatusBar style="light" />
         <LoginScreen onLogin={handleLogin} pinAdminInicial={pinAdminInicial} />
       </GestureHandlerRootView>
     );
@@ -395,7 +387,7 @@ export default function App() {
   if (usuario.rol === 'admin') {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style={estiloBarra} />
+        <StatusBar style="light" />
         <SafeAreaProvider>
           <SafeAreaView style={s.safe} edges={['top']}>
             <View style={s.header}>
@@ -407,7 +399,7 @@ export default function App() {
                 <Text style={s.hdrSub}>Salón Men, acceso total</Text>
               </View>
             </View>
-            <AdminScreen key={tema} pantalla={pantalla} onIr={setDestino} onLogout={logout} catalogo={catalogo} />
+            <AdminScreen pantalla={pantalla} onIr={setDestino} onLogout={logout} catalogo={catalogo} />
           </SafeAreaView>
         </SafeAreaProvider>
       </GestureHandlerRootView>
@@ -418,7 +410,7 @@ export default function App() {
   if (usuario.rol === 'socio') {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style={estiloBarra} />
+        <StatusBar style="light" />
         <SafeAreaProvider>
           <SafeAreaView style={s.safe} edges={['top']}>
             <View style={s.header}>
@@ -431,7 +423,7 @@ export default function App() {
               </View>
               <BotonSalir onSalir={logout} />
             </View>
-            <SocioScreen key={tema} />
+            <SocioScreen />
           </SafeAreaView>
         </SafeAreaProvider>
       </GestureHandlerRootView>
@@ -447,7 +439,7 @@ export default function App() {
       case 'tendencias': return <TendenciasScreen  barbero={usuario} />;
       case 'registrar':  return <RegistrarScreen   barbero={usuario} catalogo={catalogo} />;
       case 'evaluacion': return <LimiteEvaluacion><MiEvaluacion barbero={usuario} /></LimiteEvaluacion>;
-      case 'perfil':     return <ConfigScreen      onLogout={logout} onAvatar={() => setShowAvatar(true)} onPin={() => setDestino('pin')} />;
+      case 'perfil':     return <ConfigScreen      onLogout={logout} onPin={() => setDestino('pin')} />;
       case 'pin':        return <CambiarPin />;
       case 'ahora':      return <ColaScreen        barbero={usuario} catalogo={catalogo} onVerGanancias={() => setDestino('ganancias')} />;
       default:           return <GananciasScreen   barbero={usuario} catalogo={catalogo} onVerTendencias={() => setDestino('tendencias')} />;
@@ -456,20 +448,18 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StatusBar style={estiloBarra} />
+      <StatusBar style="light" />
       <SafeAreaProvider>
         <SafeAreaView style={s.safe} edges={['top']}>
           <View style={s.header}>
-            <TouchableOpacity onPress={() => setShowAvatar(true)} accessibilityRole="button" accessibilityLabel="Cambiar tu foto">
-              <View style={[s.avatarSm, { backgroundColor: tono(legible(usuario.color), 0.14) }]}>
-                {avatarImage
-                  ? <Image source={{ uri: avatarImage }} style={s.avatarImg} />
-                  : <Text style={[s.avatarLetra, { color: legible(usuario.color) }]}>
-                      {avatarEmoji || usuario.letra}
-                    </Text>
-                }
-              </View>
-            </TouchableOpacity>
+            <View style={[s.avatarSm, { backgroundColor: tono(legible(usuario.color), 0.14) }]}>
+              {avatarImage
+                ? <Image source={{ uri: avatarImage }} style={s.avatarImg} />
+                : <Text style={[s.avatarLetra, { color: legible(usuario.color) }]}>
+                    {avatarEmoji || usuario.letra}
+                  </Text>
+              }
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={s.hdrName}>{usuario.nombre}</Text>
               <Text style={s.hdrSub}>Salón Men</Text>
@@ -489,23 +479,10 @@ export default function App() {
               </Text>
             </View>
           )}
-          <View key={tema} style={{ flex: 1 }}>
+          <View style={{ flex: 1 }}>
             {dentro && <Volver titulo={dentro.titulo} onVolver={volver} />}
             {renderScreen()}
           </View>
-
-          {/* Modal Avatar */}
-          {showAvatar && (
-            <View style={StyleSheet.absoluteFillObject}>
-              <AvatarScreen
-                barbero={{...usuario, letra: avatarEmoji || usuario.letra}}
-                avatarImage={avatarImage}
-                onClose={(result) => {
-                  if (result?.type === 'emoji') setAvatarEmoji(result.emoji);
-                  setShowAvatar(false);
-                }} />
-            </View>
-          )}
 
           <BarraAbajo tabs={tabs} activa={pestanaDe(nav, pantalla)} onIr={setDestino} />
         </SafeAreaView>

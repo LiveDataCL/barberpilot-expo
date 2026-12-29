@@ -5,7 +5,6 @@ import {
 import { Text, hoja, tono } from '../tema';
 import { api, fetchAutenticado } from '../services/api';
 import { ventasLocal } from '../services/ventas';
-import SelectorTema from '../components/SelectorTema';
 import AnalisisMes from '../components/AnalisisMes';
 import { COLORS, fmt, mesPeriodo, mesTexto } from '../constants';
 import CalendarioModal from './CalendarioModal';
@@ -377,7 +376,6 @@ export default function SocioScreen() {
           )}
         </>
       ) : null}
-      <SelectorTema />
     </ScrollView>
       )}
     </View>
