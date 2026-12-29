@@ -6,7 +6,6 @@ import { Text, TextInput, hoja, tono, legible } from '../tema';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { COLORS, fmt, hoy, diaTexto, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
-import SelectorTema from '../components/SelectorTema';
 import TarjetaWidget from '../components/TarjetaWidget';
 import Huellas from '../components/Huellas';
 import Opcion from '../components/Opcion';
@@ -910,7 +909,6 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
       {nav.dentro.registrar && <Opcion icono="plus-circle" titulo="Registrar una venta" detalle="Un servicio que no pasó por una silla" onPress={() => onIr('registrar')} />}
       {hayWidget() && <Opcion icono="smartphone" titulo="Widget de este teléfono" detalle="El resumen del día en tu pantalla de inicio" onPress={() => onIr('widget')} />}
       <Opcion icono="shield" titulo="Equipos con huella" detalle="Quién entra como administrador sin PIN" onPress={() => onIr('huellas')} />
-      <View style={{ marginBottom: 24 }}><SelectorTema /></View>
       <Opcion icono="log-out" titulo="Cerrar sesión" peligro onPress={() => preguntarSalir(onLogout)} />
     </ScrollView>
   );

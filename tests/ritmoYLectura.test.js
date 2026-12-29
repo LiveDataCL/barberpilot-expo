@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PALETAS } from '../src/tema/paleta.js';
+import { COLORS } from '../src/tema/paleta.js';
 import { TEXTOS, FORMA_DTO, esDtoValido, vistaDe, textosDeLaVista } from '../src/services/evaluacion.js';
 
 const DTO = {
@@ -121,8 +121,8 @@ const pares = (COLORS) => [
   ['tend_insufficient', COLORS.text3, COLORS.s1], ['mejora', COLORS.text, COLORS.s1], ['avisoTxt', COLORS.text, COLORS.s1],
   ['tab inactive', COLORS.text3, COLORS.barra], ['tab active', COLORS.gold, COLORS.barra],
 ];
-for (const [tema, paleta] of Object.entries(PALETAS)) for (const [nombre, texto, fondo] of pares(paleta)) {
-  test('contrast ≥ 4.5:1 (' + tema + '): ' + nombre, () => {
+for (const [nombre, texto, fondo] of pares(COLORS)) {
+  test('contrast ≥ 4.5:1: ' + nombre, () => {
     assert.ok(ratio(texto, fondo) >= 4.5, nombre + ' ' + ratio(texto, fondo).toFixed(2));
   });
 }

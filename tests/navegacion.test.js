@@ -58,8 +58,15 @@ test('what the old tabs held is still in the App', () => {
   const ganancias = leer('src/screens/GananciasScreen.js'), ahora = leer('src/screens/ColaScreen.js'), perfil = leer('src/screens/ConfigScreen.js');
   for (const x of ['MetaBanner', 'CalendarioModal', 'DesgloseServicio', 'Por forma de pago', 'Servicios más pedidos', 'ticket prom.', 'propinas', 'horaPunta', 'Upselling', 'onVerTendencias', "'todo'"]) assert.ok(ganancias.includes(x), x);
   for (const x of ['PaymentSheet', 'Pasar a cola', 'Iniciar servicio', 'disponible', 'onVerGanancias']) assert.ok(ahora.includes(x), x);
-  for (const x of ['SelectorTema', 'preguntarSalir', 'onAvatar', 'onPin']) assert.ok(perfil.includes(x), x);
-  for (const x of ['SelectorTema', 'TarjetaWidget', 'Huellas', 'HorarioAdmin', 'renderCobroSheet', 'renderSinCobroSheet', 'Hoy por barbero', 'preguntarSalir']) assert.ok(admin.includes(x), x);
+  for (const x of ['preguntarSalir', 'onPin']) assert.ok(perfil.includes(x), x);
+  for (const x of ['TarjetaWidget', 'Huellas', 'HorarioAdmin', 'renderCobroSheet', 'renderSinCobroSheet', 'Hoy por barbero', 'preguntarSalir']) assert.ok(admin.includes(x), x);
+});
+
+test('a barber sees his picture and cannot choose it: only the administrator sets it, in the panel', () => {
+  const app = leer('App.js');
+  assert.equal(fs.existsSync(new URL('../src/screens/AvatarScreen.js', import.meta.url)), false);
+  for (const f of ['App.js', 'src/screens/ConfigScreen.js', 'src/screens/LoginScreen.js']) assert.equal(/AvatarScreen|onAvatar|setShowAvatar|setItemAsync\([^)]*avatar/i.test(leer(f)), false, f);
+  assert.ok(app.includes("'/avatar'") && app.includes('avatarImage') && app.includes('avatarEmoji || usuario.letra'), 'the one he has is still shown');
 });
 
 test('an unknown or old destination opens the first tab', () => {
