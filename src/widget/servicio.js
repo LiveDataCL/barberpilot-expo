@@ -35,6 +35,16 @@ export function crearServicioWidget({ store, fetch, fetchConSesion, apiUrl }) {
       return { ok: true };
     },
 
+    // Where the server can wake this phone up. The admin's session proves who asks; the widget's own token, which phone it is.
+    async registrarAviso(pushToken) {
+      const token = await leer(TOKEN_KEY);
+      if (!token || !pushToken) return false;
+      const r = await conTimeout((signal) => fetchConSesion('/api/v2/widget/aviso', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ widget_token: token, push_token: pushToken }), signal,
+      }));
+      return r.ok;
+    },
+
     // The phone forgets everything even with no network; the server's copy then dies unused in 30 days, or from Administración.
     async quitar() {
       const token = await leer(TOKEN_KEY);

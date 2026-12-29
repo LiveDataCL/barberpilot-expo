@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '../constants';
+import { esCambioDelLocal } from '../widget/ritmo';
 
 const TIMEOUT_MS = 10000;
 
@@ -12,6 +13,14 @@ export const MSG_SESION = 'Tu sesión expiró o no está iniciada. Vuelve a ingr
 const _listenersSesion = new Set();
 export function onSesionExpirada(cb) { _listenersSesion.add(cb); return () => _listenersSesion.delete(cb); }
 function _avisarSesionExpirada() { _listenersSesion.forEach(cb => { try { cb(); } catch {} }); }
+
+// Listeners told after this phone wrote something in the shop and the server accepted it (the home screen widget reads again).
+// They run apart: nobody waits for them, and whatever happens in one never touches the answer of the call.
+const _listenersCambio = new Set();
+export function onCambioLocal(cb) { _listenersCambio.add(cb); return () => _listenersCambio.delete(cb); }
+function _avisarCambio(path, options) {
+  if (esCambioDelLocal(path, options.method)) _listenersCambio.forEach(cb => { try { cb(); } catch {} });
+}
 
 async function apiFetch(path, options = {}) {
   const controller = new AbortController();
@@ -39,6 +48,7 @@ async function apiFetch(path, options = {}) {
       throw err;
     }
 
+    _avisarCambio(path, options);
     return await response.json();
   } catch (e) {
     clearTimeout(timeout);
@@ -53,13 +63,15 @@ async function apiFetch(path, options = {}) {
 // Takes a path like "/registros/dia?fecha=2026-11-19". Same token store as apiFetch.
 export async function fetchAutenticado(path, options = {}) {
   const token = await SecureStore.getItemAsync(SESSION_KEY).catch(() => null);
-  return fetch(`${API_URL}${path}`, {
+  const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
       ...(options.headers || {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+  if (response.ok) _avisarCambio(path, options);
+  return response;
 }
 
 // Recepción: known client by phone (GET /clientes/lookup). Sent WITH the session token: since the API's TD-024 change
