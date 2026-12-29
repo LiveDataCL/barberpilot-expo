@@ -3,6 +3,7 @@ import {
   View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Linking, AppState,
 } from 'react-native';
 import { Text, hoja, tono } from '../tema';
+import { BAJO_BARRA } from '../components/BarraAbajo';
 import * as Haptics from 'expo-haptics';
 import { Feather } from '@expo/vector-icons';
 import { COLORS, fmt, hoy } from '../constants';
@@ -437,9 +438,9 @@ export default function ColaScreen({ barbero, catalogo, onVerGanancias }) {
 }
 
 const s = hoja(() => ({
-  scroll:  { flex: 1, backgroundColor: COLORS.bg },
-  content: { padding: 16, paddingBottom: 48 },
-  center:  { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
+  scroll:  { flex: 1 },
+  content: { padding: 16, paddingBottom: 48 + BAJO_BARRA },
+  center:  { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   // Toggle
   toggle: {

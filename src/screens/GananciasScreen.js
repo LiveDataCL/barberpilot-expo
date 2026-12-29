@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, AppState } from 'react-native';
 import { Text, hoja, tono } from '../tema';
+import Vidrio from '../components/Vidrio';
+import { BAJO_BARRA } from '../components/BarraAbajo';
 import { COLORS, fmt, hoy, mesPeriodo, diaTexto, mesTexto } from '../constants';
 import { api } from '../services/api';
 import { ventasBarbero, inicioSemana } from '../services/ventas';
@@ -120,7 +122,7 @@ export default function GananciasScreen({ barbero, catalogo, onVerTendencias }) 
         <>
           <AvisoIncompleto faltan={faltan} onReintentar={() => cargar()} />
 
-          <View style={s.total}>
+          <Vidrio radio={22} style={s.total}>
             <Text style={s.cuando}>{cuando}</Text>
             <Text style={s.monto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>${fmt(d.ganado)}</Text>
             <Text style={s.paraTi}>Para ti, con propinas</Text>
@@ -132,7 +134,7 @@ export default function GananciasScreen({ barbero, catalogo, onVerTendencias }) 
                 </View>
               ))}
             </View>
-          </View>
+          </Vidrio>
 
           {periodo === 'hoy' && <CitasDeHoy bid={barbero.bid} />}
 
@@ -220,8 +222,8 @@ export default function GananciasScreen({ barbero, catalogo, onVerTendencias }) 
 }
 
 const s = hoja(() => ({
-  scroll:    { flex: 1, backgroundColor: COLORS.bg },
-  content:   { padding: 16, paddingBottom: 32 },
+  scroll:    { flex: 1 },
+  content:   { padding: 16, paddingBottom: 32 + BAJO_BARRA },
   center:    { padding: 40, alignItems: 'center' },
 
   periodos:  { flexDirection: 'row', gap: 6, marginBottom: 14, flexWrap: 'wrap' },
@@ -230,11 +232,11 @@ const s = hoja(() => ({
   periodoTxt:  { fontSize: 13, color: COLORS.text2, fontWeight: '700' },
   periodoTxtOn:{ color: COLORS.sobre },
 
-  total:     { backgroundColor: COLORS.s1, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, padding: 18, marginBottom: 14 },
+  total:     { padding: 18, marginBottom: 14 },
   cuando:    { fontSize: 15, color: COLORS.text2 },
   monto:     { fontSize: 44, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginTop: 2 },
   paraTi:    { fontSize: 13, color: COLORS.text2 },
-  datos:     { flexDirection: 'row', gap: 10, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border },
+  datos:     { flexDirection: 'row', gap: 10, marginTop: 14, marginHorizontal: -8, marginBottom: -8, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: tono('text', 0.1), backgroundColor: tono('text', 0.05) },   // the second sheet of glass
   dato:      { flex: 1 },
   datoVal:   { fontSize: 17, color: COLORS.text, fontFamily: 'Montserrat_700Bold' },
   datoLbl:   { fontSize: 13, color: COLORS.text3, marginTop: 2 },

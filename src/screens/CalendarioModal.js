@@ -3,6 +3,9 @@ import {
   View, TouchableOpacity, Modal, Dimensions,
 } from 'react-native';
 import { Text, hoja, tono } from '../tema';
+import { LUZ } from '../tema/luz';
+import Vidrio from '../components/Vidrio';
+import { Resplandor } from '../components/Ambiente';
 import { COLORS, fechaLocal } from '../constants';
 
 const { width } = Dimensions.get('window');
@@ -132,7 +135,8 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={s.overlay}>
-        <View style={s.box}>
+        <Vidrio hojaAbajo radio={26} cuerpo={1} style={s.box}>
+          <View style={s.luz} pointerEvents="none"><Resplandor color="gold" lado={420} fuerza={LUZ.ambar} style={{ top: -250, left: -110 }} /></View>
 
           {/* Header */}
           <View style={s.hdr}>
@@ -255,16 +259,16 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             </TouchableOpacity>
           </View>
 
-        </View>
+        </Vidrio>
       </View>
     </Modal>
   );
 }
 
 const s = hoja(() => ({
-  overlay: { flex: 1, backgroundColor: COLORS.velo, justifyContent: 'flex-end' },
-  box:     { backgroundColor: COLORS.s1, borderTopLeftRadius: 24,
-    borderTopRightRadius: 24, padding: 20, paddingBottom: 40 },
+  overlay: { flex: 1, backgroundColor: tono('filo', 0.66), justifyContent: 'flex-end' },
+  box:     { padding: 20, paddingBottom: 40 },
+  luz:     { position: 'absolute', top: 0, left: 0, right: 0, height: 180, overflow: 'hidden', borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   hdr:     { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 16 },
   titulo:  { fontSize: 17, color: COLORS.text, fontWeight: '600' },

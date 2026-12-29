@@ -14,7 +14,8 @@ import Boton from '../components/Boton';
 import Loseta from '../components/Loseta';
 import ListaServicios from '../components/ListaServicios';
 import Pieza from '../components/Pieza';
-import BarraAbajo from '../components/BarraAbajo';
+import Vidrio from '../components/Vidrio';
+import BarraAbajo, { BAJO_BARRA } from '../components/BarraAbajo';
 import { preguntarSalir } from '../components/BotonSalir';
 import { mapa, pestanaDe } from '../navegacion';
 import { piezaPago, piezaSilla } from '../piezas';
@@ -325,7 +326,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
       );
     }
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }}
+      <ScrollView style={{ flex: 1 }}
         contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
         <Text style={s.secLbl}>¿Quién atendió?</Text>
@@ -443,7 +444,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
       );
     }
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }}
+      <ScrollView style={{ flex: 1 }}
         contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
         <Text style={s.secLbl}>Teléfono (opcional)</Text>
@@ -759,12 +760,14 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
         onRefresh={() => { setRefreshing(true); cargar(true); }}
         tintColor={COLORS.gold} colors={[COLORS.gold]} />}
       contentContainerStyle={s.content}>
-      <TouchableOpacity style={s.dia} onPress={() => onIr('resumen')} accessibilityRole="button" accessibilityLabel="Ver el resumen del día por barbero">
+      <TouchableOpacity onPress={() => onIr('resumen')} accessibilityRole="button" accessibilityLabel="Ver el resumen del día por barbero">
+        <Vidrio radio={20} style={s.dia}>
         <View style={{ flex: 1 }}>
           <Text style={s.diaVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>${fmt(resumen?.hoy?.facturado || 0)}</Text>
           <Text style={s.diaLbl}>{(resumen?.hoy?.servicios || 0) === 1 ? '1 servicio hoy' : (resumen?.hoy?.servicios || 0) + ' servicios hoy'}, ${fmt(resumen?.hoy?.total_barberos || 0)} a barberos</Text>
         </View>
-        <Feather name="chevron-right" size={24} color={COLORS.text3} />
+        <View style={s.diaIr}><Feather name="chevron-right" size={24} color={COLORS.text} /></View>
+        </Vidrio>
       </TouchableOpacity>
       {sillasErr && (
         <Text style={{ fontSize: 13, color: COLORS.red, marginBottom: 12 }}>
@@ -984,7 +987,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
 
   const dentro = nav.dentro[pantalla];
   return (
-    <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+    <View style={{ flex: 1 }}>
       {dentro && <Volver titulo={dentro.titulo} onVolver={() => onIr(dentro.padre)} />}
 
       {/* Contenido */}
@@ -1014,8 +1017,8 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
 }
 
 const s = hoja(() => ({
-  content:  { padding: 18, paddingBottom: 32 },
-  contentWidget: { paddingHorizontal: 18, paddingBottom: 32 },
+  content:  { padding: 18, paddingBottom: 32 + BAJO_BARRA },
+  contentWidget: { paddingHorizontal: 18, paddingBottom: 32 + BAJO_BARRA },
   center:   { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty:    { alignItems: 'center', paddingVertical: 60 },
   emptyTxt: { fontSize: 17, color: COLORS.text3 },
@@ -1070,7 +1073,8 @@ const s = hoja(() => ({
   cardTitle:{ fontSize: 17, color: COLORS.text, marginBottom: 14, fontWeight: '700' },
 
   // The day on top of Local
-  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.s1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, borderBottomWidth: 4, borderBottomColor: COLORS.filo, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 10 },
+  dia:      { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 12, paddingVertical: 12, marginBottom: 12 },
+  diaIr:    { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: tono('text', 0.14), backgroundColor: tono('text', 0.06) },
   diaLbl:   { fontSize: 13, color: COLORS.text2 },
   diaVal:   { fontSize: 26, color: COLORS.ok, fontFamily: 'Montserrat_700Bold', marginVertical: 2 },
 
@@ -1079,7 +1083,7 @@ const s = hoja(() => ({
 
   input:     { backgroundColor: COLORS.s2, borderRadius: 10, borderWidth: 1,
     borderColor: COLORS.border2, color: COLORS.text, fontSize: 17, padding: 14 },
-  scroll:    { flex: 1, backgroundColor: COLORS.bg },
+  scroll:    { flex: 1 },
 
   // ── Agenda tab ───────────────────────────────────────────────
   agAlerta:  { backgroundColor: COLORS.oroFondo, borderRadius: 12, padding: 14,

@@ -2,7 +2,7 @@
 import { StyleSheet } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-export { COLORS, tono, legible } from './paleta';
+export { COLORS, tono, legible, mezcla } from './paleta';
 export { Text, TextInput } from './Texto';
 
 // Versions of Dec 28 2026 let each phone choose light or dark and kept the choice here: it no longer counts, so it is removed.

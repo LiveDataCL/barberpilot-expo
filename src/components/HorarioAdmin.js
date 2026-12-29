@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
 import { Text, TextInput, hoja, tono } from '../tema';
+import { BAJO_BARRA } from './BarraAbajo';
 import Boton from './Boton';
 import { COLORS } from '../constants';
 import { fetchAutenticado } from '../services/api';
@@ -139,7 +140,7 @@ export default function HorarioAdmin({ registrosHoy, modo = 'marcar', onCorregir
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: COLORS.bg }} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refrescando} tintColor={COLORS.gold} colors={[COLORS.gold]}
         onRefresh={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }} />}>
       {modo === 'corregir' && (
@@ -195,7 +196,7 @@ export default function HorarioAdmin({ registrosHoy, modo = 'marcar', onCorregir
 }
 
 const s = hoja(() => ({
-  content: { padding: 18, paddingBottom: 32 },
+  content: { padding: 18, paddingBottom: 32 + BAJO_BARRA },
   explica: { fontSize: 15, color: COLORS.text2, lineHeight: 20, marginBottom: 14 },
   aviso: { backgroundColor: COLORS.s2, borderRadius: 12, padding: 12, marginBottom: 10 },
   avisoTxt: { fontSize: 15, color: COLORS.red },
