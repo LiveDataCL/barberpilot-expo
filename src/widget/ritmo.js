@@ -7,6 +7,7 @@
 
 export const ESPERA_CAMBIO_MS = 2500;   // above the server's 2 s cache of the board
 const ENTRE_ENTRADAS_MS = 60000, ENTRE_SALIDAS_MS = 5000;
+const COLGADA_MS = 15000;               // a read without an answer for this long (Android stopped the App halfway) no longer holds back the next one
 
 // Successful writes that move what the widget shows. Reads and everything else (photos, PIN, notices) do not count.
 const RUTAS = /^\/(queue|registros|horarios|barbers|api\/v2\/(sillas|asistencia|cola))(\/|\?|$)/;
@@ -19,14 +20,15 @@ export const esAvisoSilencioso = (contenido) => {
 };
 
 export function crearRitmo({ leer, ahora = Date.now, programar = setTimeout }) {
-  let ultima = -Infinity, enCurso = null, otra = false, timer = null;
+  let ultima = -Infinity, enCurso = null, otra = false, timer = null, turno = null;
 
   function ya() {
-    if (enCurso) { otra = true; return enCurso; }
+    if (enCurso && ahora() - ultima < COLGADA_MS) { otra = true; return enCurso; }
+    const esta = turno = {};
     enCurso = (async () => {
       try {
-        do { otra = false; ultima = ahora(); await leer(); } while (otra);
-      } catch (e) { console.log('[WIDGET]', e.message); } finally { enCurso = null; }
+        do { otra = false; ultima = ahora(); await leer(); } while (otra && turno === esta);
+      } catch (e) { console.log('[WIDGET]', e.message); } finally { if (turno === esta) enCurso = null; }
     })();
     return enCurso;
   }

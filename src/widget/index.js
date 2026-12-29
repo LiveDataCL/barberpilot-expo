@@ -12,7 +12,15 @@ import { crearRitmo } from './ritmo';
 
 export const NOMBRE_WIDGET = 'Barberia';   // must match app.json (plugin react-native-android-widget)
 
-export const servicioWidget = crearServicioWidget({ store: SecureStore, fetch: (...a) => fetch(...a), fetchConSesion: fetchAutenticado, apiUrl: API_URL });
+// React Native's own fetch hands over the answer with a setTimeout, and React Native stops the timers while the App is in the background:
+// the server answered and the widget never knew (Dec 29 2026). Expo's fetch, already inside every build, uses no timers.
+function pedir(url, opciones) {
+  let deExpo = null;
+  try { deExpo = require('expo/fetch').fetch; } catch { /* a build without it: React Native's */ }
+  return deExpo ? deExpo(url, { ...opciones, credentials: 'omit' }) : fetch(url, opciones);
+}
+
+export const servicioWidget = crearServicioWidget({ store: SecureStore, fetch: pedir, fetchConSesion: fetchAutenticado, apiUrl: API_URL });
 
 // The native part exists only in Android builds made with the widget (1.2.0 on). This same code reaches older builds and iPhones by
 // OTA: there the library is never loaded (loading it without its native part throws) and every function below does nothing.
@@ -61,6 +69,7 @@ const ritmo = crearRitmo({ leer: async () => {
   if (!lib || !(await lib.getWidgetInfo(NOMBRE_WIDGET)).length) return;
   const r = await servicioWidget.obtener();
   await lib.requestWidgetUpdate({ widgetName: NOMBRE_WIDGET, renderWidget: (info) => dibujar(lib, r, info, false) });
+  await lib.getWidgetInfo(NOMBRE_WIDGET);   // same native queue as the drawing: when this answers, it is drawn. Only then may Android stop the App again.
 } });
 export const actualizarWidget = ({ forzar = false } = {}) => (forzar ? ritmo.ya() : ritmo.entrar());
 export const alSalirDeLaApp = () => ritmo.salir();

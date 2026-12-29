@@ -56,8 +56,8 @@ function telefono({ os = 'android', widget = true, avisos = true, puesto = true,
     './dibujo': { dibujarWidget: (_, vista) => vista, ACCION_ACTUALIZAR: 'ACTUALIZAR' },
     './ritmo': { crearRitmo: (o) => crearRitmo({ ...o, programar }) },
   }, {
-    fetch: fetchFalso,
-    require: (m) => { t.cargadas.push(m); if (m === 'react-native-android-widget' && widget) return lib; if (m === 'expo-task-manager' && avisos) return tm; throw new Error('sin parte nativa: ' + m); },
+    fetch: (...a) => fetchFalso(...a).then((r) => (t.fondo ? new Promise(() => {}) : r)),   // React Native's: in the background the request goes out and its answer never comes
+    require: (m) => { if (m === 'expo/fetch') return { fetch: fetchFalso }; t.cargadas.push(m); if (m === 'react-native-android-widget' && widget) return lib; if (m === 'expo-task-manager' && avisos) return tm; throw new Error('sin parte nativa: ' + m); },
   });
   t.lecturas = () => t.pedidos.filter((p) => p.ruta === '/api/v2/widget/hoy').length;
   t.vence = async () => { for (const x of t.reloj.splice(0)) x.fn(); for (let i = 0; i < 20; i++) await paso(); };
@@ -72,6 +72,34 @@ test('the server says something changed: with the App closed the widget reads an
   await t.tareas['bp-widget-aviso']({ data: { notification: null, data: { dataString: '{"tipo":"widget"}' } } });
   assert.equal(t.dibujos.length, 1); assert.equal(t.dibujos[0].cortes, '9'); assert.equal(t.dibujos[0].facturado, '$90.000');
   assert.equal(t.pedidos[0].auth, 'Bearer wgt_a', 'read with the widget token, not the session');
+});
+
+test('in the background React Native stops its timers and its fetch never answers: notices, leaving the App and a stuck read all still draw', async () => {
+  // The real library, with a timer that never fires: this is what happened on the phone on Dec 29.
+  const js = leerArchivo('node_modules/whatwg-fetch/fetch.js').replace(/^export (?=(?:async )?(?:const|function|var|let) )/gm, '');
+  class XHR { open() {} setRequestHeader() {} getAllResponseHeaders() { return ''; } send() { this.status = 200; this.response = '{}'; XHR.enviadas = (XHR.enviadas || 0) + 1; queueMicrotask(() => this.onload()); } }
+  const g = { XMLHttpRequest: XHR, Headers: undefined };
+  const deReact = new Function('self', 'globalThis', 'XMLHttpRequest', 'setTimeout', js + '\nreturn fetch;')(g, g, XHR, () => 0);
+  let llego = false; deReact('https://api.prueba/x').then(() => { llego = true; });
+  for (let i = 0; i < 50; i++) await paso();
+  assert.equal(XHR.enviadas, 1); assert.equal(llego, false, 'the server was asked and the answer never reached the App');
+
+  const t = telefono(); t.w.registrarWidget(); t.fondo = true;
+  const aviso = t.tareas['bp-widget-aviso'];
+  for (const n of [5, 6, 7]) { t.cortes = n; await aviso({}); assert.equal(t.dibujos.at(-1).cortes, String(n)); }
+  assert.equal(t.lecturas(), 3);
+  assert.match(leerArchivo('src/widget/index.js'), /await lib\.requestWidgetUpdate\([^\n]+\n\s+await lib\.getWidgetInfo\(NOMBRE_WIDGET\);/);
+
+  const u = telefono(); u.w.registrarWidget(); u.fondo = true; u.cortes = 4;
+  await u.w.alSalirDeLaApp(); assert.equal(u.dibujos.at(-1).cortes, '4', 'leaving the App');
+
+  let ahora = 0, n = 0; const abiertas = [];
+  const r = crearRitmo({ ahora: () => ahora, programar: () => 1, leer: () => { n++; return new Promise((ok) => abiertas.push(ok)); } });
+  r.ya(); ahora = 5000; r.ya(); assert.equal(n, 1, 'still waiting for the first');
+  ahora = 16000; const segunda = r.ya(); assert.equal(n, 2, 'the first one is stuck: a new notice reads anyway');
+  abiertas[0](); for (let i = 0; i < 5; i++) await paso();
+  assert.equal(n, 2, 'the old one, answered late, starts nothing'); r.ya(); assert.equal(n, 2, 'and does not free the new one');
+  abiertas[1](); for (let i = 0; i < 5; i++) await paso(); assert.equal(n, 3); abiertas[2](); await segunda;
 });
 
 test('several notices at once end in the newest figures, with no pile of requests', async () => {
