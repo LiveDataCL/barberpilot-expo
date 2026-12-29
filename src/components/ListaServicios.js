@@ -88,7 +88,7 @@ const s = hoja(() => ({
   hoja:       { maxHeight: '86%' },
   luz:        { position: 'absolute', top: 0, left: 0, right: 0, height: 180, overflow: 'hidden', borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   asa:        { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: 8, backgroundColor: tono('text', 0.35) },
-  panel:      { flexShrink: 1, marginHorizontal: 10, marginBottom: 12, borderRadius: 16, backgroundColor: COLORS.s1, borderWidth: 1, borderColor: COLORS.border },   // the list itself: solid
+  panel:      { flexShrink: 1, marginHorizontal: 10, marginBottom: 32, borderRadius: 16, backgroundColor: COLORS.s1, borderWidth: 1, borderColor: COLORS.border },   // the list itself: solid
   cabeza:     { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, paddingTop: 8, paddingBottom: 4 },
   titulo:     { flex: 1, fontSize: 20, color: COLORS.text, fontWeight: '700' },
   cerrar:     { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },

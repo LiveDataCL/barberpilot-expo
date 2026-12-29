@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, TouchableOpacity, Modal, Dimensions,
+  View, ScrollView, TouchableOpacity, Modal, Dimensions,
 } from 'react-native';
 import { Text, hoja, tono } from '../tema';
 import { LUZ } from '../tema/luz';
@@ -148,6 +148,8 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             </TouchableOpacity>
           </View>
 
+          {/* What does not fit on a small phone, or with large letters, scrolls: closing and applying are always at hand */}
+          <ScrollView style={{ flexShrink: 1, flexGrow: 0 }} showsVerticalScrollIndicator={false}>
           {/* Rango seleccionado */}
           <View style={s.rangoRow}>
             <TouchableOpacity
@@ -234,6 +236,7 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
             })}
           </View>
 
+          </ScrollView>
           {/* Botones */}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <TouchableOpacity
@@ -267,7 +270,7 @@ export default function CalendarioModal({ visible, onClose, onSelect }) {
 
 const s = hoja(() => ({
   overlay: { flex: 1, backgroundColor: tono('filo', 0.66), justifyContent: 'flex-end' },
-  box:     { padding: 20, paddingBottom: 40 },
+  box:     { maxHeight: '94%', padding: 20, paddingBottom: 40 },
   luz:     { position: 'absolute', top: 0, left: 0, right: 0, height: 180, overflow: 'hidden', borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   hdr:     { flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 16 },
