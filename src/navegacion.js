@@ -11,6 +11,7 @@ export const NAV = {
     ],
     dentro: {
       tendencias: { padre: 'ganancias', titulo: 'Tus mejores horas y días' },
+      productos:  { padre: 'perfil',    titulo: 'Mis productos' },
       pin:        { padre: 'perfil',    titulo: 'Cambiar mi PIN' },
     },
   },
@@ -26,6 +27,7 @@ export const NAV = {
       resumen:   { padre: 'local',   titulo: 'Resumen del día' },
       corregir:  { padre: 'horario', titulo: 'Corregir una hora' },
       registrar: { padre: 'mas',     titulo: 'Registrar una venta' },
+      consumibles: { padre: 'mas',   titulo: 'Consumibles' },
       widget:    { padre: 'mas',     titulo: 'Widget de este teléfono' },
       huellas:   { padre: 'mas',     titulo: 'Equipos con huella' },
     },

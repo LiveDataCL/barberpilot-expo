@@ -8,6 +8,7 @@ import { COLORS, fmt, hoy, diaTexto, SERVICIOS_FALLBACK } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
 import TarjetaWidget from '../components/TarjetaWidget';
 import Huellas from '../components/Huellas';
+import Consumibles from '../components/Consumibles';
 import Opcion from '../components/Opcion';
 import Volver from '../components/Volver';
 import Boton from '../components/Boton';
@@ -910,6 +911,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
   const renderMas = () => (
     <ScrollView style={s.scroll} contentContainerStyle={s.content}>
       {nav.dentro.registrar && <Opcion icono="plus-circle" titulo="Registrar una venta" detalle="Un servicio que no pasó por una silla" onPress={() => onIr('registrar')} />}
+      <Opcion icono="package" titulo="Consumibles" detalle="Lo que entregas a cada barbero y cuánto le rinde" onPress={() => onIr('consumibles')} />
       {hayWidget() && <Opcion icono="smartphone" titulo="Widget de este teléfono" detalle="El resumen del día en tu pantalla de inicio" onPress={() => onIr('widget')} />}
       <Opcion icono="shield" titulo="Equipos con huella" detalle="Quién entra como administrador sin PIN" onPress={() => onIr('huellas')} />
       <Opcion icono="log-out" titulo="Cerrar sesión" peligro onPress={() => preguntarSalir(onLogout)} />
@@ -1003,6 +1005,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
             ? <HorarioAdmin registrosHoy={regsHoy} modo={pantalla === 'corregir' ? 'corregir' : 'marcar'} onCorregir={() => onIr('corregir')} /> :
           pantalla === 'registrar' ? renderRegistrar() :
           pantalla === 'huellas'   ? <Huellas /> :
+          pantalla === 'consumibles' ? <Consumibles barberos={barberos} /> :
           pantalla === 'widget'    ? <ScrollView style={s.scroll} contentContainerStyle={s.contentWidget}><TarjetaWidget /></ScrollView> :
           renderMas()
         )}
