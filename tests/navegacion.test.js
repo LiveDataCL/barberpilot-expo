@@ -46,10 +46,10 @@ test('ids are not repeated, and every inner screen belongs to a tab of the same 
 });
 
 test('every screen of the map is drawn, and every inner one has something that opens it', () => {
-  for (const id of ['ahora', 'tendencias', 'registrar', 'evaluacion', 'perfil', 'pin']) assert.match(app, new RegExp("case '" + id + "':"), id);
+  for (const id of ['ahora', 'tendencias', 'registrar', 'evaluacion', 'perfil', 'productos', 'pin']) assert.match(app, new RegExp("case '" + id + "':"), id);
   assert.match(app, /default:\s+return <GananciasScreen/, 'ganancias');
   for (const id of Object.keys(NAV.barbero.dentro)) assert.ok(app.includes(`setDestino('${id}')`), id);
-  for (const id of ['local', 'resumen', 'agenda', 'recibir', 'horario', 'corregir', 'registrar', 'huellas', 'widget']) assert.ok(admin.includes(`pantalla === '${id}'`), id);
+  for (const id of ['local', 'resumen', 'agenda', 'recibir', 'horario', 'corregir', 'registrar', 'huellas', 'consumibles', 'widget']) assert.ok(admin.includes(`pantalla === '${id}'`), id);
   assert.match(admin, /renderMas\(\)\s*\)\}/, 'mas');
   for (const id of Object.keys(NAV.admin.dentro)) assert.ok(admin.includes(`onIr('${id}')`), id);
 });
@@ -58,7 +58,7 @@ test('what the old tabs held is still in the App', () => {
   const ganancias = leer('src/screens/GananciasScreen.js'), ahora = leer('src/screens/ColaScreen.js'), perfil = leer('src/screens/ConfigScreen.js');
   for (const x of ['MetaBanner', 'CalendarioModal', 'DesgloseServicio', 'Por forma de pago', 'Servicios más pedidos', 'ticket prom.', 'propinas', 'horaPunta', 'Upselling', 'onVerTendencias', "'todo'"]) assert.ok(ganancias.includes(x), x);
   for (const x of ['PaymentSheet', 'Pasar a cola', 'Iniciar servicio', 'disponible', 'onVerGanancias']) assert.ok(ahora.includes(x), x);
-  for (const x of ['preguntarSalir', 'onPin']) assert.ok(perfil.includes(x), x);
+  for (const x of ['preguntarSalir', 'onPin', 'onProductos']) assert.ok(perfil.includes(x), x);
   for (const x of ['TarjetaWidget', 'Huellas', 'HorarioAdmin', 'renderCobroSheet', 'renderSinCobroSheet', 'Hoy por barbero', 'preguntarSalir']) assert.ok(admin.includes(x), x);
 });
 

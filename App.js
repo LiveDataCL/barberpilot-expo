@@ -32,6 +32,7 @@ import Ambiente from './src/components/Ambiente';
 import BarraAbajo, { lugarDe } from './src/components/BarraAbajo';
 import BotonSalir        from './src/components/BotonSalir';
 import CambiarPin        from './src/components/CambiarPin';
+import MisProductos      from './src/components/MisProductos';
 import LimiteEvaluacion  from './src/components/LimiteEvaluacion';
 import MiEvaluacion      from './src/components/MiEvaluacion';
 import Volver            from './src/components/Volver';
@@ -450,7 +451,8 @@ export default function App() {
       case 'tendencias': return <TendenciasScreen  barbero={usuario} />;
       case 'registrar':  return <RegistrarScreen   barbero={usuario} catalogo={catalogo} />;
       case 'evaluacion': return <LimiteEvaluacion><MiEvaluacion barbero={usuario} /></LimiteEvaluacion>;
-      case 'perfil':     return <ConfigScreen      onLogout={logout} onPin={() => setDestino('pin')} />;
+      case 'perfil':     return <ConfigScreen      onLogout={logout} onPin={() => setDestino('pin')} onProductos={() => setDestino('productos')} />;
+      case 'productos':  return <MisProductos />;
       case 'pin':        return <CambiarPin />;
       case 'ahora':      return <ColaScreen        barbero={usuario} catalogo={catalogo} onVerGanancias={() => setDestino('ganancias')} />;
       default:           return <GananciasScreen   barbero={usuario} catalogo={catalogo} onVerTendencias={() => setDestino('tendencias')} />;
