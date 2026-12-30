@@ -67,6 +67,6 @@ export const faltaEntrega = ({ bid, cantidades, fecha }) =>
   (!bid ? 'Elige a quién se lo entregas' : !Object.values(cantidades).some((n) => n > 0) ? 'Elige qué le entregas' : !fecha ? 'Escribe la fecha' : null);
 export const itemsDe = (cantidades, quedaba) => Object.entries(cantidades).filter(([, n]) => n > 0).map(([id, n]) => ({ consumible_id: Number(id), cantidad: n, quedaba_anterior: !!quedaba[id] }));
 export const faltaCompra = ({ nombre, costo, fecha }) => (!nombre.trim() ? 'Escribe el producto' : costo === '' ? 'Escribe cuánto pagaste' : !fecha ? 'Escribe la fecha' : null);
-// Quick names in "Mis productos": what he already bought first, then the usual ones he has not bought yet.
-const USUALES = ['After shave', 'Cool care', 'Hojillas'];
-export const sugerencias = (ultimas) => { const v = ultimas.map((u) => u.nombre), min = v.map((x) => x.toLowerCase()); return [...v, ...USUALES.filter((x) => !min.includes(x.toLowerCase()))].slice(0, 8); };
+// Quick names in "Mis productos": the last five he bought first, then the usual ones he has not bought yet. The usual ones never drop off.
+const USUALES = ['After shave', 'Cool care', 'Hojillas', 'Colonia', 'Talco'];
+export const sugerencias = (ultimas) => { const v = ultimas.slice(0, 5).map((u) => u.nombre), min = v.map((x) => x.toLowerCase()); return [...v, ...USUALES.filter((x) => !min.includes(x.toLowerCase()))]; };

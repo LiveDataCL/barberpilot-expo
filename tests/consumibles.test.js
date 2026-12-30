@@ -38,7 +38,9 @@ test('the forms say what is missing and send only what was chosen', () => {
   assert.deepEqual(c.itemsDe({ 1: 2, 2: 0, 3: 1 }, { 3: true, 2: true }), [{ consumible_id: 1, cantidad: 2, quedaba_anterior: false }, { consumible_id: 3, cantidad: 1, quedaba_anterior: true }]);
   assert.deepEqual([{ nombre: ' ', costo: '1', fecha: 'x' }, { nombre: 'a', costo: '', fecha: 'x' }, { nombre: 'a', costo: '0', fecha: null }, { nombre: 'a', costo: '0', fecha: 'x' }].map(c.faltaCompra),
     ['Escribe el producto', 'Escribe cuánto pagaste', 'Escribe la fecha', null]);
-  assert.deepEqual(c.sugerencias([{ nombre: 'hojillas' }, { nombre: 'Talco' }]), ['hojillas', 'Talco', 'After shave', 'Cool care']);
+  assert.deepEqual(c.sugerencias([]), ['After shave', 'Cool care', 'Hojillas', 'Colonia', 'Talco']);
+  assert.deepEqual(c.sugerencias([{ nombre: 'hojillas' }, { nombre: 'Talco' }]), ['hojillas', 'Talco', 'After shave', 'Cool care', 'Colonia']);
+  const muchas = c.sugerencias(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((nombre) => ({ nombre }))); assert.equal(muchas.length, 10); assert.ok(muchas.includes('Colonia') && muchas.includes('Talco'));
   assert.match(c.claveNueva(), /^[A-Za-z0-9_-]{8,60}$/); assert.notEqual(c.claveNueva(), c.claveNueva());
 });
 test('a call: the server\'s own words when it refuses, and never a code or a silent failure', async () => {
