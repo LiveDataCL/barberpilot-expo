@@ -97,7 +97,7 @@ function HojaCompra({ compra, hoy, ultimas, onCerrar, onListo }) {
       <Etiqueta>Producto</Etiqueta>
       <Campo value={nombre} onChangeText={setNombre} maxLength={60} placeholder="Por ejemplo, After shave" editable={!enviando} accessibilityLabel="Producto" />
       {nueva && <View style={{ marginTop: 8 }}><Elegir opciones={sugerencias(ultimas).map((n) => ({ id: n, texto: n }))} valor={nombre} onElegir={setNombre} disabled={enviando} /></View>}
-      <View style={{ flexDirection: 'row', gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
         <View style={{ flex: 2 }}>
           <Etiqueta>Cuánto pagaste en total</Etiqueta>
           <Campo value={costo === '' ? '' : '$' + fmt(parseInt(costo, 10))} onChangeText={numeros(setCosto, 8)} keyboardType="number-pad" placeholder="$0" editable={!enviando} accessibilityLabel="Cuánto pagaste en total" />
