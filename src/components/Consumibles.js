@@ -70,7 +70,7 @@ export default function Consumibles({ barberos }) {
                 <View key={c.id} style={s.fila}>
                   <View style={s.filaTitulo}>
                     <Text style={s.producto}>{c.nombre}</Text>
-                    <Text style={s.fecha}>{diaCorto(f.en_uso.inicio)}</Text>
+                    <Text style={s.fecha}>Desde el {diaCorto(f.en_uso.inicio)}</Text>
                   </View>
                   {t.antes && <Text style={s.rinde}>{t.antes}</Text>}
                   <Text style={[s.nota, { color: COLORS[t.tono] }]}>{t.nota}</Text>

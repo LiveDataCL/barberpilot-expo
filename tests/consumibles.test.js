@@ -8,7 +8,7 @@ const CERA = { id: 1, nombre: 'Cera', unidades: null, cuenta_en: 'corte' }, CUEL
 const fila = (x = {}) => ({ en_uso: { inicio: '2026-12-10 10:00', servicios: 34, dias: 12, cantidad: 1 }, terminados: 1, promedio: 62.4, equipo: 88, piezas_por_servicio: null, nivel: 'menos', ...x });
 
 test('a jar: how long it lasts him, how long it lasts the others, and how he goes with the one in use', () => {
-  assert.deepEqual(c.textosDe(fila(), CERA), { ahora: 'Lleva 34 cortes en 12 días', antes: 'Le rinde 62 cortes por envase', nota: 'Le dura menos: 88 al resto', tono: 'oro' });
+  assert.deepEqual(c.textosDe(fila(), CERA), { ahora: 'Lleva 34 cortes en 12 días', antes: 'Le rinde 62 cortes por envase', nota: 'Le dura menos que al resto (88)', tono: 'oro' });
   assert.equal(c.textosDe(fila({ nivel: 'mas', terminados: 3 }), CERA).antes, 'Le rinde 62 cortes por envase en promedio');
   assert.deepEqual(['mas', 'normal'].map((nivel) => c.textosDe(fila({ nivel }), CERA).tono), ['ok', 'ok']);
   assert.equal(c.textosDe(fila({ equipo: null, nivel: null }), CERA).nota, 'Falta otro barbero para comparar');

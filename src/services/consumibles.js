@@ -58,8 +58,8 @@ export function textosDe(fila, consumible) {
     return { ahora, antes, nota: fila.nivel === 'menos' ? 'Gasta ' + x + ' por servicio, más de lo normal' : 'Gasta ' + (x === '1' ? 'cerca de 1' : x) + ' por servicio', tono: fila.nivel === 'menos' ? 'oro' : 'ok' };
   }
   if (fila.equipo === null) return { ahora, antes, nota: 'Falta otro barbero para comparar', tono: 'text2' };
-  const resto = Math.round(fila.equipo) + ' al resto';
-  return { ahora, antes, nota: { menos: 'Le dura menos: ', mas: 'Le dura más: ', normal: 'Parecido: ' }[fila.nivel] + resto, tono: fila.nivel === 'menos' ? 'oro' : 'ok' };
+  const resto = ' (' + Math.round(fila.equipo) + ')';
+  return { ahora, antes, nota: { menos: 'Le dura menos que al resto', mas: 'Le dura más que al resto', normal: 'Le dura parecido al resto' }[fila.nivel] + resto, tono: fila.nivel === 'menos' ? 'oro' : 'ok' };
 }
 
 // What is still missing in each form; null when it can be saved.
