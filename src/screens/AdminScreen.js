@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { Text, TextInput, hoja, tono, legible } from '../tema';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { COLORS, fmt, hoy, diaTexto, SERVICIOS_FALLBACK } from '../constants';
+import { COLORS, fmt, hoy, diaTexto } from '../constants';
 import HorarioAdmin from '../components/HorarioAdmin';
 import TarjetaWidget from '../components/TarjetaWidget';
 import Huellas from '../components/Huellas';
@@ -26,6 +26,7 @@ import { api, fetchAutenticado, buscarClientePorTelefono, MSG_SESION } from '../
 import { kpisPorBarbero } from '../services/kpisBarberos';
 import { precioDelServicio, propinaCalculada, estadoCobro, enviarCobro, cerrarSinCobro, validarMotivo, MOTIVOS_RAPIDOS } from '../services/cobro';
 import { botonesPago, comisionPreview } from '../services/pagos';
+import { serviciosDe, textoSinServicios } from '../services/catalogo';
 const { width } = Dimensions.get('window');
 
 function minsHasta(hora) {
@@ -51,8 +52,7 @@ function formatUltimaVisitaRelativa(fechaStr) {
 
 // `pantalla` and `onIr` come from App.js (src/navegacion.js): the open tab survives a change of colors and answers Android's back button.
 export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
-  // Live catalog when available; SERVICIOS_FALLBACK only as last resort.
-  const SERVICIOS = (catalogo?.servicios && catalogo.servicios.length > 0) ? catalogo.servicios : SERVICIOS_FALLBACK;
+  const SERVICIOS = serviciosDe(catalogo);   // the server's list or its last copy, never one written here
   const preciosCargando = !catalogo || catalogo.cargando === true;
   const nav = mapa('admin');
   // Sillas: the board state of each barber (GET /api/v2/sillas/estado), refreshed with the screen's 30 s cargar()
@@ -347,7 +347,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
         </View>
 
         <Text style={s.secLbl}>Servicio</Text>
-        <ListaServicios servicios={SERVICIOS} elegido={svc} onElegir={(sv) => setRegSid(sv.id)} personalizado />
+        <ListaServicios servicios={SERVICIOS} sinLista={textoSinServicios(catalogo)} elegido={svc} onElegir={(sv) => setRegSid(sv.id)} personalizado />
 
         {regSid === 'custom' && (
           <View style={{ marginBottom: 14 }}>
@@ -504,7 +504,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
         <Text style={s.secLbl}>Servicio *</Text>
         {/* The name goes to POST /queue/control/checkin verbatim: the server matches it with its catalogue by exact text. "Especial" is not offered here,
             because a chair can only be charged for a service that has a price in the catalogue. */}
-        <ListaServicios servicios={SERVICIOS} elegido={SERVICIOS.find((sv) => sv.id !== 'custom' && sv.nom === recSvcNom) || null} onElegir={(sv) => setRecSvcNom(sv.nom)} />
+        <ListaServicios servicios={SERVICIOS} sinLista={textoSinServicios(catalogo)} elegido={SERVICIOS.find((sv) => sv.id !== 'custom' && sv.nom === recSvcNom) || null} onElegir={(sv) => setRecSvcNom(sv.nom)} />
 
         <Text style={s.secLbl}>Bebida (opcional)</Text>
         <TextInput style={[s.input, { marginBottom: 20 }]} value={recBebida}

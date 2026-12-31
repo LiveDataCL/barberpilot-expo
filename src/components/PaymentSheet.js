@@ -4,9 +4,10 @@ import {
 } from 'react-native';
 import { Text, TextInput, hoja } from '../tema';
 import * as Haptics from 'expo-haptics';
-import { COLORS, SERVICIOS_FALLBACK, fmt, hoy } from '../constants';
+import { COLORS, fmt, hoy } from '../constants';
 import { api } from '../services/api';
 import { botonesPago, comisionPreview } from '../services/pagos';
+import { serviciosDe } from '../services/catalogo';
 
 export default function PaymentSheet({ visible, entry, barbero, onClose, onCompleted, catalogo }) {
   const [pago,         setPago]         = useState(null)   // nothing chosen: the barber taps how the client paid;
@@ -37,8 +38,8 @@ export default function PaymentSheet({ visible, entry, barbero, onClose, onCompl
   if (!entry) return null;
 
   // ── Price lookup ──────────────────────────────────────────────
-  // Live catalog when available; SERVICIOS_FALLBACK only as last resort.
-  const SERVICIOS = (catalogo?.servicios && catalogo.servicios.length > 0) ? catalogo.servicios : SERVICIOS_FALLBACK;
+  // The server's list or its last copy; with neither, the price is typed by hand below.
+  const SERVICIOS = serviciosDe(catalogo);
   const svc = SERVICIOS.find(s => s.nom.trim().toLowerCase() === (entry.service || '').trim().toLowerCase());
   const catalogPrecio = svc?.precio ?? null;
   const hasManual     = catalogPrecio === null;

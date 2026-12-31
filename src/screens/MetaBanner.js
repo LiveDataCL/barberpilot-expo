@@ -9,7 +9,18 @@ const ETIQUETA = { hoy: 'del día', semana: 'de la semana', mes: 'del mes' };
 
 // Goals exist for these three periods only. The check is outside the banner: inside, it would change the number of hooks when the period changes.
 export default function MetaBanner(props) {
-  return ['hoy', 'semana', 'mes'].includes(props.periodo) ? <Meta {...props} /> : null;
+  if (!['hoy', 'semana', 'mes'].includes(props.periodo)) return null;
+  if (getMetaBarbero(props.periodo, props.configNegocio) === null) return <SinMeta periodo={props.periodo} />;
+  return <Meta {...props} />;
+}
+
+function SinMeta({ periodo }) {
+  return (
+    <View style={s.card}>
+      <Text style={s.titulo}>Meta {ETIQUETA[periodo]}</Text>
+      <Text style={[s.filaLbl, { marginTop: 6 }]}>No disponible por ahora</Text>
+    </View>
+  );
 }
 
 function Meta({ periodo, svc, bb, ingresoPorServicio, configNegocio }) {
