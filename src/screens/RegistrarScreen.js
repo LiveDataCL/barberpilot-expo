@@ -5,8 +5,9 @@ import {
 import { Text, TextInput, hoja, tono } from '../tema';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { API_URL, COLORS, SERVICIOS_FALLBACK, fmt, hoy } from '../constants';
+import { API_URL, COLORS, fmt, hoy } from '../constants';
 import { botonesPago, comisionPreview } from '../services/pagos';
+import { serviciosDe, haySoloEspecial, textoSinServicios } from '../services/catalogo';
 import { api, fetchAutenticado } from '../services/api';
 import { updateDayNotification } from '../services/DayNotification';
 
@@ -32,11 +33,10 @@ export default function RegistrarScreen({ barbero, catalogo }) {
   const [cliBuscando, setCliBuscando] = useState(false);
   const [cliEncontrado, setCliEncontrado] = useState(false);
 
-  // Live catalog from GET /config/negocio when available; SERVICIOS_FALLBACK
-  // (hardcoded, missing s12 Corte+Cejas) only as last resort — see App.js's
-  // catalogo state. 'custom' (Especial…) has no server equivalent; it's a
+  // The server's list (GET /config/negocio) or its last copy — see App.js's
+  // catalogo state. With neither, only 'custom' is left. 'custom' (Especial…) has no server equivalent; it's a
   // local-only UI affordance, always appended by App.js's mapping.
-  const SERVICIOS = (catalogo?.servicios && catalogo.servicios.length > 0) ? catalogo.servicios : SERVICIOS_FALLBACK;
+  const SERVICIOS = serviciosDe(catalogo);
   const svc    = SERVICIOS.find((s) => s.id === sid) || null;
   const precio = !svc ? 0 : svc.id === 'custom' ? (parseInt(precioLibre) || 0) : svc.precio;
   const falta  = !svc ? 'Elige el servicio' : !pago ? 'Elige la forma de pago' : null;
@@ -214,6 +214,7 @@ export default function RegistrarScreen({ barbero, catalogo }) {
 
       {/* SELECTOR SERVICIO */}
       <Text style={s.sectionLbl}>Servicio</Text>
+      {haySoloEspecial(SERVICIOS) && <Text style={{ color: COLORS.text2, fontSize: 15, marginBottom: 10 }}>{textoSinServicios(catalogo)}</Text>}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.svcScroll}>
         {SERVICIOS.filter((x) => x.id !== 'custom').map((sv) => (
           <TouchableOpacity

@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { COLORS, Text, TextInput, hoja, tono } from '../tema';
 import { fmt } from '../constants';
 import { piezaServicio, filtrarServicios } from '../piezas';
+import { haySoloEspecial } from '../services/catalogo';
 import Pieza from './Pieza';
 import Vidrio from './Vidrio';
 import { Resplandor } from './Ambiente';
@@ -14,7 +15,8 @@ import { LUZ } from '../tema/luz';
 const CON_BUSCADOR = 12;   // from this many on, typing a few letters is faster than scrolling
 
 // `elegido`: the chosen service, or null. `personalizado`: also offer the "Especial" service (only where its name and price can be typed).
-export default function ListaServicios({ servicios, elegido, onElegir, personalizado }) {
+// `sinLista`: what to say when the shop's list has not arrived.
+export default function ListaServicios({ servicios, elegido, onElegir, personalizado, sinLista }) {
   const [abierta, setAbierta] = useState(false);
   const [busca, setBusca] = useState('');
   const todos = servicios.filter((x) => personalizado || x.id !== 'custom');
@@ -35,7 +37,7 @@ export default function ListaServicios({ servicios, elegido, onElegir, personali
               <Text style={s.precioCampo}>{precio(elegido)}</Text>
             </View>
           </>
-        ) : <Text style={s.vacio}>Elige un servicio</Text>}
+        ) : <Text style={s.vacio}>{haySoloEspecial(servicios) && sinLista ? sinLista : 'Elige un servicio'}</Text>}
         <Feather name="chevron-down" size={24} color={COLORS.gold} />
       </TouchableOpacity>
 
@@ -68,7 +70,7 @@ export default function ListaServicios({ servicios, elegido, onElegir, personali
                     </TouchableOpacity>
                   );
                 })}
-                {lista.length === 0 && <Text style={s.nada}>Ningún servicio se llama así.</Text>}
+                {lista.length === 0 && <Text style={s.nada}>{busca ? 'Ningún servicio se llama así.' : sinLista}</Text>}
               </ScrollView>
             </Vidrio>
           </View>

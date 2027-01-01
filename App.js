@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { View, Image, Platform, ActivityIndicator, AppState } from 'react-native';
+import { View, Image, Platform, ActivityIndicator, AppState, TouchableOpacity } from 'react-native';
 import { Text, hoja, tono, legible, mezcla } from './src/tema';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts,
@@ -38,17 +38,8 @@ import MiEvaluacion      from './src/components/MiEvaluacion';
 import Volver            from './src/components/Volver';
 import useAtras          from './src/hooks/useAtras';
 import { mapa, pantallaDe, pestanaDe, atras } from './src/navegacion';
+import { serviciosDesdeServidor, avisoCatalogo } from './src/services/catalogo';
 
-// ─── CATÁLOGO/META: GET /config/negocio ────────────────────────
-// Mapea la respuesta del servidor al formato local {id, nom, precio} usado
-// por RegistrarScreen/PaymentSheet/AdminScreen, y agrega 'custom' (Especial…)
-// — una opción de UI local sin equivalente en el catálogo del servidor.
-function mapServiciosDesdeServidor(servicios) {
-  return [
-    ...servicios.map(s => ({ id: s.servicio_id, nom: s.nombre_canonico, precio: s.precio_activo })),
-    { id: 'custom', nom: 'Especial…', precio: 0 },
-  ];
-}
 const CATALOGO_CACHE_KEY = 'bp_catalogo_cache_v1';
 
 Notifications.setNotificationHandler({
@@ -148,8 +139,8 @@ export default function App() {
   // hasta que el PRIMER intento de fetch desde el lanzamiento de la app se
   // resuelve (éxito o fracaso) — RegistrarScreen/PaymentSheet/AdminScreen
   // bloquean su botón de envío mientras esto sea true. Una vez resuelto,
-  // el envío funciona igual aunque haya fallado (usando caché/fallback),
-  // acompañado del banner de desactualizado si error=true.
+  // el envío funciona igual aunque haya fallado, con la última lista que mandó
+  // el servidor (caché, con su fecha en el banner) o, sin ella, sin lista.
   const [catalogo, setCatalogo] = useState({
     servicios: null, meta: null, calendario: null,
     cargando: true, cargado: false, error: false, actualizadoEn: null,
@@ -236,6 +227,72 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  // GET /config/negocio: services, prices, goal and payment methods. Shows the copy at once, then asks the server.
+  const pedidoCatalogo = useRef(0);   // only the newest request writes: another tap or another user starts a new one
+  const cargarCatalogo = useCallback(async () => {
+    const pedido = ++pedidoCatalogo.current;
+    const vigente = () => pedido === pedidoCatalogo.current;
+    let usedCache = false;
+    try {
+      const cachedRaw = await SecureStore.getItemAsync(CATALOGO_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (vigente() && Array.isArray(cached.servicios) && cached.servicios.length > 0) {
+          setCatalogo(c => ({
+            ...c,
+            servicios: serviciosDesdeServidor(cached.servicios),
+            meta: cached.meta || null,
+            calendario: cached.calendario || null,
+            metodosPago: Array.isArray(cached.metodos_pago) ? cached.metodos_pago : null,
+            actualizadoEn: cached.fecha || null,
+          }));
+          usedCache = true;
+        }
+      }
+    } catch { /* caché corrupta — se ignora */ }
+
+    try {
+      const token = await SecureStore.getItemAsync('bp_auth_token');
+      if (!token) throw new Error('sin token');
+      // No ?tenant= query param: tenant_id is resolved server-side from the
+      // JWT claim only (see the 2026-07-13 cross-tenant fix) — a query
+      // string tenant override is intentionally ignored by the backend now,
+      // not just unnecessary here.
+      const res = await fetch(`${API_URL}/config/negocio`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok || !Array.isArray(data.servicios) || data.servicios.length === 0) {
+        throw new Error('respuesta inesperada');
+      }
+      if (!vigente()) return;
+      const nowIso = new Date().toISOString();
+      setCatalogo({
+        servicios: serviciosDesdeServidor(data.servicios),
+        meta: data.meta || null,
+        calendario: data.calendario || null,
+        metodosPago: Array.isArray(data.metodos_pago) ? data.metodos_pago : null,
+        cargando: false, cargado: true, error: false,
+        actualizadoEn: nowIso,
+      });
+      SecureStore.setItemAsync(CATALOGO_CACHE_KEY, JSON.stringify({
+        servicios: data.servicios, meta: data.meta, calendario: data.calendario, metodos_pago: data.metodos_pago, fecha: nowIso,
+      })).catch(() => {});
+    } catch (e) {
+      // Fetch resuelto (con error) — desbloquea el envío igual, con la copia
+      // si la hay, pero deja error=true para el banner visible.
+      if (vigente()) setCatalogo(c => ({ ...c, cargando: false, cargado: c.cargado || usedCache, error: true }));
+    }
+  }, []);
+
+  // Without the server's list, coming back to the app asks again.
+  useEffect(() => {
+    if (!usuario || !catalogo.error) return;
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') cargarCatalogo(); });
+    return () => sub.remove();
+  }, [usuario, catalogo.error, cargarCatalogo]);
+
   // Registrar push token + cargar avatar cuando un barbero/admin hace login
   useEffect(() => {
     if (!usuario?.bid) return;
@@ -268,59 +325,7 @@ export default function App() {
     // (sin bloquear el botón de envío), luego intenta refrescar desde el
     // servidor. Solo la RESOLUCIÓN del fetch en vivo (éxito o fracaso) baja
     // `cargando` a false — nunca el uso de caché por sí solo.
-    (async () => {
-      let usedCache = false;
-      try {
-        const cachedRaw = await SecureStore.getItemAsync(CATALOGO_CACHE_KEY);
-        if (cachedRaw) {
-          const cached = JSON.parse(cachedRaw);
-          if (Array.isArray(cached.servicios) && cached.servicios.length > 0) {
-            setCatalogo(c => ({
-              ...c,
-              servicios: mapServiciosDesdeServidor(cached.servicios),
-              meta: cached.meta || null,
-              calendario: cached.calendario || null,
-              metodosPago: Array.isArray(cached.metodos_pago) ? cached.metodos_pago : null,
-              actualizadoEn: cached.fecha || null,
-            }));
-            usedCache = true;
-          }
-        }
-      } catch { /* caché corrupta — se ignora */ }
-
-      try {
-        const token = await SecureStore.getItemAsync('bp_auth_token');
-        if (!token) throw new Error('sin token');
-        // No ?tenant= query param: tenant_id is resolved server-side from the
-        // JWT claim only (see the 2026-07-13 cross-tenant fix) — a query
-        // string tenant override is intentionally ignored by the backend now,
-        // not just unnecessary here.
-        const res = await fetch(`${API_URL}/config/negocio`, {
-          headers: { 'Authorization': `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-        if (!data.ok || !Array.isArray(data.servicios) || data.servicios.length === 0) {
-          throw new Error('respuesta inesperada');
-        }
-        const nowIso = new Date().toISOString();
-        setCatalogo({
-          servicios: mapServiciosDesdeServidor(data.servicios),
-          meta: data.meta || null,
-          calendario: data.calendario || null,
-          metodosPago: Array.isArray(data.metodos_pago) ? data.metodos_pago : null,
-          cargando: false, cargado: true, error: false,
-          actualizadoEn: nowIso,
-        });
-        SecureStore.setItemAsync(CATALOGO_CACHE_KEY, JSON.stringify({
-          servicios: data.servicios, meta: data.meta, calendario: data.calendario, metodos_pago: data.metodos_pago, fecha: nowIso,
-        })).catch(() => {});
-      } catch (e) {
-        // Fetch resuelto (con error) — desbloquea el envío igual, usando
-        // caché/fallback, pero deja error=true para el banner visible.
-        setCatalogo(c => ({ ...c, cargando: false, cargado: c.cargado || usedCache, error: true }));
-      }
-    })();
+    cargarCatalogo();
   }, [usuario]);
 
   // Any authenticated call that gets 401 (session gone or expired) sends the user back to login.
@@ -394,6 +399,14 @@ export default function App() {
     );
   }
 
+  // Shown to the admin and to the barbers, under the header.
+  const textoAviso = avisoCatalogo(catalogo);
+  const avisoLista = textoAviso && (
+    <TouchableOpacity style={s.staleBanner} onPress={cargarCatalogo} accessibilityRole="button">
+      <Text style={s.staleBannerTxt}>⚠ {textoAviso}</Text>
+    </TouchableOpacity>
+  );
+
   // ADMIN
   if (usuario.rol === 'admin') {
     return (
@@ -411,6 +424,7 @@ export default function App() {
                 <Text style={s.hdrSub}>Salón Men, acceso total</Text>
               </View>
             </View>
+            {avisoLista}
             <AdminScreen pantalla={pantalla} onIr={setDestino} onLogout={logout} catalogo={catalogo} />
           </SafeAreaView>
         </SafeAreaProvider>
@@ -484,15 +498,7 @@ export default function App() {
               <Text style={s.stagingBannerTxt}>STAGING — datos sinteticos</Text>
             </View>
           )}
-          {catalogo.error && (
-            <View style={s.staleBanner}>
-              <Text style={s.staleBannerTxt}>
-                {catalogo.actualizadoEn
-                  ? '⚠ Precios desactualizados desde ' + new Date(catalogo.actualizadoEn).toLocaleString('es-CL') + ' — sin conexión al servidor'
-                  : '⚠ Precios desactualizados — sin conexión al servidor todavía'}
-              </Text>
-            </View>
-          )}
+          {avisoLista}
           <View style={{ flex: 1 }}>
             {dentro && <Volver titulo={dentro.titulo} onVolver={volver} />}
             {renderScreen()}
@@ -521,7 +527,7 @@ const s = hoja(() => ({
   hdrSub:   { fontSize: 13, color: COLORS.gold, marginTop: 1, fontFamily: 'Montserrat_400Regular' },
   stagingBanner:    { backgroundColor: '#7c3aed', paddingVertical: 3, alignItems: 'center' },
   stagingBannerTxt: { color: '#ffffff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  staleBanner:      { backgroundColor: COLORS.oroFondo, paddingVertical: 5, paddingHorizontal: 12, alignItems: 'center' },
+  staleBanner:      { backgroundColor: COLORS.oroFondo, minHeight: 48, justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 12, alignItems: 'center' },
   staleBannerTxt:   { color: COLORS.oro, fontSize: 13, fontFamily: 'Montserrat_500Medium',
     textAlign: 'center' },
 }));

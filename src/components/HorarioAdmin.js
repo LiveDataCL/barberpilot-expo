@@ -149,6 +149,7 @@ export default function HorarioAdmin({ registrosHoy, modo = 'marcar', onCorregir
         </Text>
       )}
 
+      {!!(data && data.cerrado) && <Text style={s.explica}>Hoy el local está cerrado: {data.cerrado.motivo}. Nadie queda con atraso ni falta.</Text>}
       {!!err && (
         <TouchableOpacity onPress={cargar} style={s.aviso}>
           <Text style={s.avisoTxt}>{err} Toca para reintentar.</Text>
