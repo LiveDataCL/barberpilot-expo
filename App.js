@@ -28,6 +28,8 @@ import AdminScreen       from './src/screens/AdminScreen';
 import SocioScreen       from './src/screens/SocioScreen';
 import TendenciasScreen  from './src/screens/TendenciasScreen';
 import ColaScreen        from './src/screens/ColaScreen';
+import { useLocal }      from './src/hooks/useLocal';
+import { lineaLocal }    from './src/services/local';
 import Ambiente from './src/components/Ambiente';
 import BarraAbajo, { lugarDe } from './src/components/BarraAbajo';
 import BotonSalir        from './src/components/BotonSalir';
@@ -131,6 +133,7 @@ async function registrarPushToken(bid) {
 
 export default function App() {
   const [usuario,      setUsuario]      = useState(null);
+  const local = useLocal();   // the shop's name, for the header
   const [pinAdminInicial, setPinAdminInicial] = useState(false);
   const [setupPin,     setSetupPin]     = useState(null); // { perfil, loginPin } when pin_set=false
   const [authReady,    setAuthReady]    = useState(false);
@@ -421,7 +424,7 @@ export default function App() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.hdrName}>Administrador</Text>
-                <Text style={s.hdrSub}>Salón Men, acceso total</Text>
+                <Text style={s.hdrSub}>{lineaLocal(local, 'acceso total')}</Text>
               </View>
             </View>
             {avisoLista}
@@ -445,7 +448,7 @@ export default function App() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.hdrName}>{usuario.nombre}</Text>
-                <Text style={s.hdrSub}>Salón Men, solo lectura</Text>
+                <Text style={s.hdrSub}>{lineaLocal(local, 'solo lectura')}</Text>
               </View>
               <BotonSalir onSalir={logout} />
             </View>
@@ -468,7 +471,7 @@ export default function App() {
       case 'perfil':     return <ConfigScreen      onLogout={logout} onPin={() => setDestino('pin')} onProductos={() => setDestino('productos')} />;
       case 'productos':  return <MisProductos />;
       case 'pin':        return <CambiarPin />;
-      case 'ahora':      return <ColaScreen        barbero={usuario} catalogo={catalogo} onVerGanancias={() => setDestino('ganancias')} />;
+      case 'ahora':      return <ColaScreen        barbero={usuario} catalogo={catalogo} local={local} onVerGanancias={() => setDestino('ganancias')} />;
       default:           return <GananciasScreen   barbero={usuario} catalogo={catalogo} onVerTendencias={() => setDestino('tendencias')} />;
     }
   };
@@ -490,7 +493,7 @@ export default function App() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.hdrName}>{usuario.nombre}</Text>
-              <Text style={s.hdrSub}>Salón Men</Text>
+              <Text style={s.hdrSub}>{lineaLocal(local)}</Text>
             </View>
           </View>
           {IS_STAGING && (

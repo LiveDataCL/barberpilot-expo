@@ -9,6 +9,7 @@ import { Feather } from '@expo/vector-icons';
 import { COLORS, fmt, hoy } from '../constants';
 import { api } from '../services/api';
 import { resumirVentas } from '../services/ganancias';
+import { mensajeGracias } from '../services/local';
 import { updateDayNotification } from '../services/DayNotification';
 import PaymentSheet from '../components/PaymentSheet';
 
@@ -42,22 +43,19 @@ function minsHasta(hora_inicio) {
 const normPhone = (p) => (p || '').replace(/[\s\-+()]/g, '');
 
 // ── Abre WhatsApp con mensaje de seguimiento post-servicio ───
-async function openPostServiceWhatsApp(phone, name) {
+async function openPostServiceWhatsApp(phone, name, local) {
   if (!phone) return;
   let num = normPhone(phone);
   if (num.startsWith('0')) num = num.slice(1);
   if (!num.startsWith('56')) num = '56' + num;
-  const msg = encodeURIComponent(
-    `Gracias ${name} por visitarnos en Salón Men ✂️ ` +
-    `Si tienes un momento, te agradecemos una reseña en Google. ¡Hasta pronto!`
-  );
+  const msg = encodeURIComponent(mensajeGracias(name, local));
   try {
     await Linking.openURL(`https://wa.me/${num}?text=${msg}`);
   } catch (_) {}
 }
 
 // ── Pantalla principal: the "Ahora" tab (what he earned today, who is in the chair and who comes next) ──
-export default function ColaScreen({ barbero, catalogo, onVerGanancias }) {
+export default function ColaScreen({ barbero, catalogo, local, onVerGanancias }) {
   const barberId = queueId(barbero);
 
   const [queue,        setQueue]        = useState([]);
@@ -425,7 +423,7 @@ export default function ColaScreen({ barbero, catalogo, onVerGanancias }) {
               `¿Enviar seguimiento por WhatsApp a ${name}?`,
               [
                 { text: 'Omitir', style: 'cancel', onPress: () => cargar(true) },
-                { text: 'Enviar', onPress: () => { openPostServiceWhatsApp(phone, name); cargar(true); } },
+                { text: 'Enviar', onPress: () => { openPostServiceWhatsApp(phone, name, local); cargar(true); } },
               ]
             );
           } else {

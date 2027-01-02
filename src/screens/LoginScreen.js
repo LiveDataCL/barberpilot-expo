@@ -10,6 +10,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { COLORS, ADMIN, SOCIOS, API_URL } from '../constants';
 import { desbloquearAdmin, registrarDispositivoAdmin, hayRegistroLocal } from '../services/deviceAdmin';
 import { useBarberos } from '../hooks/useBarberos';
+import { useLocal } from '../hooks/useLocal';
 
 const { width, height } = Dimensions.get('window');
 
@@ -35,6 +36,7 @@ export default function LoginScreen({ onLogin, pinAdminInicial = false }) {
   const [pinAviso, setPinAviso] = useState('');
   const [avatarImages, setAvatarImages]   = useState({});
   const { barberos, error: barberosError, retry: barberosRetry } = useBarberos();
+  const local = useLocal();   // the shop's name and place under the logo
 
   // Animaciones del logo
   const logoScale   = useState(new Animated.Value(0.55))[0];
@@ -235,9 +237,9 @@ export default function LoginScreen({ onLogin, pinAdminInicial = false }) {
           opacity: logoOpacity,
           transform: [{ scale: logoScale }, { scale: logoGlow }],
         }]}>
-          <Image source={{ uri: LOGO_SM }} style={s.logoImg} resizeMode="contain" accessibilityLabel="Salón Men" />
-          <Text style={s.brand}>Salón Men</Text>
-          <Text style={s.brandSub}>Galería Santiago Centro</Text>
+          <Image source={{ uri: LOGO_SM }} style={s.logoImg} resizeMode="contain" accessibilityLabel={local ? local.nombre : 'Logo'} />
+          <Text style={s.brand}>{local ? local.nombre : ' '}</Text>
+          <Text style={s.brandSub}>{(local && local.lugar) || ' '}</Text>
         </Animated.View>
 
         <View style={s.divider} />
