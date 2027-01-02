@@ -6,15 +6,17 @@ import {
 import { Text, hoja, tono } from '../tema';
 import { api } from '../services/api';
 import { ventasBarbero } from '../services/ventas';
+import { useLocal } from '../hooks/useLocal';
+import { horasDelGrafico } from '../services/local';
 import AvisoIncompleto from '../components/AvisoIncompleto';
 import { COLORS, fmt, fmtM, hoy, mesPeriodo, mesTexto } from '../constants';
 const { width } = Dimensions.get('window');
 const CHART_W = width - 36;
 
-const HORAS = Array.from({ length: 10 }, (_, i) => i + 10); // 10:00 a 19:00
 const DIAS  = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 
 export default function TendenciasScreen({ barbero }) {
+  const local = useLocal();   // the hours of the charts are the shop's
   const [datos,     setDatos]     = useState(null);
   const [loading,   setLoading]   = useState(true);
   const [refreshing,setRefreshing]= useState(false);
@@ -30,14 +32,14 @@ export default function TendenciasScreen({ barbero }) {
       const porHora  = {}; // { '10': { svc, fact } }
       const porDia   = {}; // { 0:lun, 1:mar... }
       const porDiaHora = {}; // { '0-10': servicios }
-      HORAS.forEach(h => { porHora[h] = { svc: 0, fact: 0 }; });
       [0,1,2,3,4,5,6].forEach(d => { porDia[d] = { svc: 0, fact: 0 }; });
 
       registros.forEach(reg => {
         const dowIdx = (new Date(reg.fecha + 'T12:00:00').getDay() + 6) % 7; // lunes=0
         const hora = parseInt((reg.hora||'00:00').slice(0,2), 10);
         const ingreso = (reg.bb || 0) + (reg.propina || 0);
-        if (porHora[hora]) {
+        if (reg.hora && hora >= 0) {
+          porHora[hora] = porHora[hora] || { svc: 0, fact: 0 };
           porHora[hora].svc++;
           porHora[hora].fact += ingreso;
           porDiaHora[dowIdx + '-' + hora] = (porDiaHora[dowIdx + '-' + hora] || 0) + 1;
@@ -62,9 +64,10 @@ export default function TendenciasScreen({ barbero }) {
   if (!datos) return null;
 
   const { porHora, porDia, porDiaHora } = datos;
+  const HORAS = horasDelGrafico(local && local.horas, Object.keys(porHora).map(Number));
 
   // Máximos para escalar
-  const maxCelda    = Math.max(...Object.values(porDiaHora), 1);
+  const maxCelda    = Math.max(...Object.keys(porDiaHora).filter(k => HORAS.includes(Number(k.split('-')[1]))).map(k => porDiaHora[k]), 1);
   const maxDiaSvc   = Math.max(...[0,1,2,3,4,5,6].map(d => porDia[d]?.svc||0), 1);
   const maxHoraFact = Math.max(...HORAS.map(h => porHora[h]?.fact||0), 1);
 
