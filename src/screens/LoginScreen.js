@@ -177,7 +177,7 @@ export default function LoginScreen({ onLogin, pinAdminInicial = false }) {
       const res = await fetch(`${API_URL}/api/v2/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: 'saulfino', bid: perfil.bid, pin: p }),
+        body: JSON.stringify({ bid: perfil.bid, pin: p }),
       });
       let json = {};
       try { json = await res.json(); } catch { /* non-JSON body: handled by status below */ }

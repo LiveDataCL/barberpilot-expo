@@ -257,7 +257,7 @@ export default function App() {
     try {
       const token = await SecureStore.getItemAsync('bp_auth_token');
       if (!token) throw new Error('sin token');
-      // No ?tenant= query param: tenant_id is resolved server-side from the
+      // No shop in the query: tenant_id is resolved server-side from the
       // JWT claim only (see the 2026-07-13 cross-tenant fix) — a query
       // string tenant override is intentionally ignored by the backend now,
       // not just unnecessary here.

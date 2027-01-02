@@ -48,3 +48,9 @@ test('the goal is the server\'s or none', () => {
   for (const x of [null, {}, { meta: null, calendario: null }, { ...c, meta: { ...c.meta, barberos_activos: 0 } }, { ...c, calendario: {} }, { ...c, meta: { barberos_activos: 4 } }]) assert.equal(getMetaBarbero('mes', x), null);
   assert.match(leer('src/screens/MetaBanner.js'), /=== null\) return <SinMeta/);
 });
+
+test('no shop and no person of a shop is written in the app, and no request names one: each server knows whose it is', () => {
+  const dir = (d) => fs.readdirSync(new URL('../' + d + '/', import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dir(d + '/' + e.name) : /\.jsx?$/.test(e.name) ? [d + '/' + e.name] : []));
+  const malas = ['App.js', ...dir('src')].flatMap((a) => leer(a).split('\n').flatMap((l, i) => (/saulfino|sa[uú]l fino|sal[oó]n\s?men|maip[uú]|didian|steven|angie|emerson|winder|tenant_id:|[?&]tenant=/i.test(l) ? [a + ':' + (i + 1)] : [])));
+  assert.deepEqual(malas, []);
+});

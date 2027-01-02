@@ -331,7 +331,7 @@ export default function ColaScreen({ barbero, catalogo, local, onVerGanancias })
           );
         })}
 
-        {/* ── Citas agendadas (desde saulfino-web) ── */}
+        {/* ── Citas agendadas (desde la página pública) ── */}
         {citasActivas.map(cita => {
           const mins       = minsHasta(cita.hora_inicio);
           const isPending  = pending.has('apt_' + cita.id);
