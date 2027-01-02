@@ -36,7 +36,7 @@ function minsHasta(hora) {
   return (h * 60 + m) - (now.getHours() * 60 + now.getMinutes());
 }
 
-// Same phrasing/thresholds as saulfino-web/checkin.html's inline last-visit
+// Same phrasing/thresholds as the public check-in page's inline last-visit
 // formatter (lookupPhone()) — kept identical on purpose so staff see the
 // same wording here as clients see on the public check-in page.
 function formatUltimaVisitaRelativa(fechaStr) {
@@ -227,7 +227,7 @@ export default function AdminScreen({ pantalla, onIr, onLogout, catalogo }) {
           setRecNombre(r.cliente.nombre || '');
           // ultima_visita here comes from cliente.ultima_visita (a raw
           // Postgres date, parseable directly by new Date() — same field
-          // saulfino-web/checkin.html itself uses for this exact relative-
+          // the public check-in page itself uses for this exact relative-
           // time phrase), not from ultimos_servicios[0].fecha_display, which
           // is pre-formatted DD/MM/YYYY text and not safe to re-parse with
           // new Date().
