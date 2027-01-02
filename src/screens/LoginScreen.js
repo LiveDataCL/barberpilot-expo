@@ -398,7 +398,7 @@ const s = hoja(() => ({
   maestroLinkTxt: { fontSize: 15, fontWeight: '500', textDecorationLine: 'underline' },
   logoImg:   { width: 132, height: 115, marginBottom: 12 },
   logoSiglasCaja: { alignItems: 'center', justifyContent: 'center' },
-  logoSiglas: { fontSize: 64, color: COLORS.gold, fontWeight: '700', letterSpacing: 2 },
+  logoSiglas: { fontSize: 64, color: COLORS.gold, fontWeight: '700' },
   brand:     { fontSize: 26, color: COLORS.text, fontWeight: '700', marginBottom: 4 },
   brandSub:  { fontSize: 13, color: COLORS.gold },
 
